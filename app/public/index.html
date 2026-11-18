@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TechFlow Portal</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body data-theme-version="gray">
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M6 9h20M6 16h14M6 23h8" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+      </svg>
+      <div>
+        <strong id="company">TechFlow Solutions</strong>
+        <span>TechFlow Portal</span>
+      </div>
+    </div>
+    <div class="badges">
+      <span class="pill" id="env-pill" title="APP_ENVIRONMENT (ConfigMap)">ambiente: —</span>
+      <span class="pill pill-version" id="version-pill" title="APP_VERSION (imagem Docker)">v—</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="hero card" aria-live="polite">
+      <p class="eyebrow">Esta resposta foi gerada pelo Pod</p>
+      <h1 id="pod-name">conectando…</h1>
+      <dl class="facts">
+        <div><dt>IP do Pod</dt><dd id="pod-ip">—</dd></div>
+        <div><dt>Nó</dt><dd id="pod-node">—</dd></div>
+        <div><dt>Namespace</dt><dd id="pod-ns">—</dd></div>
+        <div><dt>No ar há</dt><dd id="pod-uptime">—</dd></div>
+        <div><dt>Requisições deste Pod</dt><dd id="pod-requests">—</dd></div>
+        <div><dt>Latência</dt><dd id="latency">—</dd></div>
+      </dl>
+      <p class="welcome" id="welcome" title="WELCOME_MESSAGE (ConfigMap)">—</p>
+    </section>
+
+    <section class="card traffic">
+      <div class="card-head">
+        <h2>Distribuição das requisições</h2>
+        <p>O navegador consulta <code>/api/info</code> periodicamente. O <strong>Service</strong> escolhe qual Pod responde.</p>
+      </div>
+      <div class="counters">
+        <div><span id="count-ok">0</span><small>respostas</small></div>
+        <div><span id="count-pods">0</span><small>Pods diferentes</small></div>
+        <div class="bad"><span id="count-fail">0</span><small>falhas</small></div>
+      </div>
+      <div id="bars" class="bars" aria-label="Respostas por Pod"></div>
+      <p class="trail-label">Últimas 40 requisições</p>
+      <div id="trail" class="trail" aria-label="Linha do tempo das respostas"></div>
+      <div class="controls">
+        <button id="btn-toggle" type="button">Pausar</button>
+        <label>Intervalo
+          <select id="interval">
+            <option value="500">0,5 s</option>
+            <option value="1000" selected>1 s</option>
+            <option value="2000">2 s</option>
+          </select>
+        </label>
+        <button id="btn-reset" type="button" class="ghost">Zerar estatísticas</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Configuração recebida</h2>
+        <p>Valores injetados pelo <strong>ConfigMap</strong> <code>portal-config</code>, sem alterar a imagem.</p>
+      </div>
+      <table class="kv">
+        <tbody id="config-table"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Segredos</h2>
+        <p>Vindos do <strong>Secret</strong> <code>portal-secret</code>. O valor nunca é exibido: apenas se existe e uma impressão digital SHA-256.</p>
+      </div>
+      <table class="kv">
+        <tbody id="secret-table"></tbody>
+      </table>
+    </section>
+
+    <section class="card danger-zone">
+      <div class="card-head">
+        <h2>Simular falha</h2>
+        <p>Encerra o processo do Pod que receber a requisição. O <strong>kubelet</strong> percebe e reinicia o contêiner; enquanto isso, o Service envia o tráfego para os outros Pods.</p>
+      </div>
+      <button id="btn-crash" type="button" class="danger">Derrubar o Pod que responder</button>
+      <p id="crash-result" class="muted" role="status"></p>
+    </section>
+
+    <section class="card release">
+      <div class="card-head">
+        <h2>Notas da versão</h2>
+      </div>
+      <div id="release-notes"></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Aplicação de demonstração · projeto acadêmico de Integração · TechFlow Solutions é uma empresa fictícia
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

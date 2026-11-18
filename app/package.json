@@ -1,0 +1,14 @@
+{
+  "name": "techflow-portal",
+  "version": "1.0.0",
+  "description": "Aplicação de demonstração do laboratório Kubernetes (projeto acadêmico, empresa fictícia).",
+  "main": "server.js",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

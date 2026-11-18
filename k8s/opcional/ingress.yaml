@@ -1,0 +1,22 @@
+# OPCIONAL — Ingress: roteamento HTTP por nome de host (techflow.local).
+# Requer: minikube addons enable ingress
+# Observação: o addon usa o controlador ingress-nginx, aposentado pela comunidade em março/2026.
+# Serve para fins didáticos; em produção nova, a recomendação é a Gateway API.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: techflow-portal
+  namespace: techflow
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: techflow.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: techflow-portal
+                port:
+                  number: 80

@@ -1,0 +1,10 @@
+# Namespace: isola os recursos do projeto dentro do cluster.
+# O rótulo "pod-security" aplica o padrão "restricted" (Pod Security Admission):
+# o cluster recusa Pods que rodem como root ou peçam privilégios extras.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: techflow
+  labels:
+    app.kubernetes.io/part-of: techflow-portal
+    pod-security.kubernetes.io/enforce: restricted

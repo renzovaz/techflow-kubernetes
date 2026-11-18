@@ -1,0 +1,83 @@
+# Deployment: descreve o ESTADO DESEJADO da aplicação.
+# O Deployment cria um ReplicaSet, que mantém o número de Pods definido em "replicas".
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: techflow-portal
+  namespace: techflow
+  labels:
+    app.kubernetes.io/name: techflow-portal
+  annotations:
+    kubernetes.io/change-cause: "v1.0.0 - implantacao inicial"
+spec:
+  replicas: 1                      # começamos com 1 Pod; a demonstração escala para 3
+  revisionHistoryLimit: 10         # versões antigas guardadas para rollback
+  progressDeadlineSeconds: 60      # após 60 s sem progresso, o rollout é marcado como falho
+  minReadySeconds: 3               # Pod precisa ficar pronto por 3 s antes de contar como disponível
+  selector:
+    matchLabels:
+      app: techflow-portal         # "quais Pods pertencem a este Deployment"
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1                  # pode criar 1 Pod a mais durante a atualização
+      maxUnavailable: 0            # nunca reduzir a capacidade disponível
+  template:                        # "molde" de cada Pod
+    metadata:
+      labels:
+        app: techflow-portal
+    spec:
+      automountServiceAccountToken: false   # a aplicação não acessa a API do Kubernetes
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: portal
+          image: techflow-portal:1.0.0
+          imagePullPolicy: IfNotPresent      # imagem carregada localmente no Minikube
+          ports:
+            - name: http
+              containerPort: 8080
+          # Configuração externa: todas as chaves do ConfigMap e do Secret viram variáveis de ambiente
+          envFrom:
+            - configMapRef:
+                name: portal-config
+            - secretRef:
+                name: portal-secret
+          # Downward API: o Kubernetes informa ao contêiner dados do próprio Pod
+          env:
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: POD_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            - name: POD_IP
+              valueFrom: { fieldRef: { fieldPath: status.podIP } }
+            - name: NODE_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+          # Recursos: "requests" orienta o Scheduler; "limits" é o teto
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          # Readiness: só recebe tráfego do Service quando responder 200 em /readyz
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            initialDelaySeconds: 2
+            periodSeconds: 2
+            failureThreshold: 2
+          # Liveness: se /healthz parar de responder, o kubelet reinicia o contêiner
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

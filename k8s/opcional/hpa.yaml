@@ -1,0 +1,22 @@
+# OPCIONAL — HorizontalPodAutoscaler: escala automaticamente entre 2 e 6 Pods
+# mantendo o uso médio de CPU perto de 50% do "request".
+# Requer: minikube addons enable metrics-server
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: techflow-portal
+  namespace: techflow
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: techflow-portal
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50

@@ -1,0 +1,18 @@
+# Service: endereço estável + balanceamento entre os Pods com o rótulo app=techflow-portal.
+# Pods mudam de nome e IP; o Service não. Tipo NodePort para acesso fora do cluster no laboratório.
+apiVersion: v1
+kind: Service
+metadata:
+  name: techflow-portal
+  namespace: techflow
+  labels:
+    app.kubernetes.io/name: techflow-portal
+spec:
+  type: NodePort
+  selector:
+    app: techflow-portal
+  ports:
+    - name: http
+      port: 80            # porta do Service dentro do cluster
+      targetPort: http    # porta do contêiner (8080)
+      nodePort: 30080     # porta aberta no nó do Minikube

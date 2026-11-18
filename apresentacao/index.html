@@ -1,0 +1,934 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TechFlow no Kubernetes</title>
+<meta name="description" content="Kubernetes: Fundamentos de Orquestração de Contêineres — estudo de caso da TechFlow Solutions (empresa fictícia).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/deck.css">
+</head>
+<body>
+<div class="progress" aria-hidden="true"></div>
+
+<!--
+  ESTRUTURA DOS SLIDES
+  Cada <section class="slide"> é um slide. data-title aparece na barra inferior e na visão geral (tecla O).
+  Etiquetas: .tag-real = operação executada no cluster · .tag-sim = simulação visual · .tag-fict = cenário fictício
+-->
+<main class="stage">
+<div class="deck">
+
+<!-- ============ 1. CAPA ============ -->
+<section class="slide cover" data-title="Capa">
+  <canvas id="cover-canvas" aria-hidden="true"></canvas>
+  <p class="eyebrow">Integração · Engenharia de Software · 2026</p>
+  <div class="stack" style="gap:20px">
+    <h1>Kubernetes: Fundamentos de Orquestração de Contêineres</h1>
+    <p class="lead">Estudo de caso: como a TechFlow Solutions saiu de contêineres gerenciados à mão para uma aplicação escalável, resiliente e atualizada sem indisponibilidade.</p>
+  </div>
+  <div class="cover-meta">
+    <div>
+      <div>Apresentação com demonstração ao vivo em cluster Minikube</div>
+      <div style="opacity:.7">Kubernetes v1.37 · Docker · kubectl</div>
+    </div>
+    <div style="text-align:right">
+      <span class="tag tag-fict" style="background:rgba(251,240,220,.15);color:#f5c97a">TechFlow Solutions é uma empresa fictícia</span>
+      <div style="margin-top:8px;opacity:.7">← → navegar · F tela cheia · O visão geral</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2. ROTEIRO ============ -->
+<section class="slide" data-title="Roteiro da apresentação">
+  <p class="eyebrow">Roteiro</p>
+  <h2>Uma história em quatro atos</h2>
+  <div class="cols c4" style="flex:none;margin-top:10px">
+    <div class="panel"><p class="eyebrow"><span class="act">Ato 1</span></p><h3 style="margin-top:10px">O problema</h3><p>Quem é a TechFlow e por que a infraestrutura atual não aguenta mais.</p></div>
+    <div class="panel"><p class="eyebrow"><span class="act">Ato 2</span></p><h3 style="margin-top:10px">Os fundamentos</h3><p>Orquestração, arquitetura do Kubernetes e seus recursos principais.</p></div>
+    <div class="panel"><p class="eyebrow"><span class="act">Ato 3</span></p><h3 style="margin-top:10px">A solução</h3><p>Arquitetura proposta, tecnologias e a aplicação desenvolvida.</p></div>
+    <div class="panel"><p class="eyebrow"><span class="act">Ato 4</span></p><h3 style="margin-top:10px">A prova</h3><p>Demonstração ao vivo, segurança, resultados e conclusões.</p></div>
+  </div>
+  <div class="panel" style="margin-top:auto">
+    <h3>Como ler os slides</h3>
+    <div class="row" style="margin-top:8px;gap:18px">
+      <span class="tag tag-real">Execução real</span><span class="note">comando executado no cluster Minikube durante a aula</span>
+      <span class="tag tag-sim">Simulação visual</span><span class="note">animação didática no navegador, sem cluster</span>
+      <span class="tag tag-fict">Cenário fictício</span><span class="note">dados da empresa criados para o estudo de caso</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3. A EMPRESA ============ -->
+<section class="slide" data-title="TechFlow Solutions">
+  <p class="eyebrow"><span class="act">Ato 1</span> O cenário <span class="tag tag-fict">fictício</span></p>
+  <h2>TechFlow Solutions</h2>
+  <div class="cols c-wide-l">
+    <div class="stack">
+      <p class="lead">Empresa de software com cerca de 80 colaboradores. Seu produto, o <strong>TechFlow Portal</strong>, é usado por clientes corporativos para acompanhar pedidos e chamados de suporte.</p>
+      <div class="cols c3" style="flex:none">
+        <div class="panel tight"><small>Produto</small><h3>Portal web</h3><p>front-end + API</p></div>
+        <div class="panel tight"><small>Equipe técnica</small><h3>12 devs · 2 ops</h3><p>infra mantida à mão</p></div>
+        <div class="panel tight"><small>Pico de uso</small><h3>Fechamento</h3><p>últimos dias do mês</p></div>
+      </div>
+      <div class="panel">
+        <h3>O que já existe</h3>
+        <ul class="clean">
+          <li>A aplicação já roda em <strong>contêineres Docker</strong>.</li>
+          <li>Os contêineres são iniciados com <code>docker run</code> em <strong>3 servidores virtuais</strong>.</li>
+          <li>Um Nginx configurado manualmente distribui o tráfego.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="panel stack">
+      <h3>Arquitetura atual</h3>
+      <div class="diagram-wrap" style="flex:1">
+      <svg class="diagram" viewBox="0 0 420 330" role="img" aria-label="Usuários acessam um Nginx que encaminha para três VMs com contêineres iniciados manualmente">
+        <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a566c"/></marker></defs>
+        <rect class="dg-box" x="150" y="8" width="120" height="40" rx="8"/><text x="210" y="33" text-anchor="middle" font-size="14">Usuários</text>
+        <line class="dg-arrow" x1="210" y1="48" x2="210" y2="80"/>
+        <rect class="dg-box" x="130" y="82" width="160" height="44" rx="8"/><text x="210" y="102" text-anchor="middle" font-size="14" font-weight="600">Nginx</text><text x="210" y="118" text-anchor="middle" class="dg-label">configurado à mão</text>
+        <line class="dg-arrow" x1="170" y1="126" x2="70" y2="175"/><line class="dg-arrow" x1="210" y1="126" x2="210" y2="175"/><line class="dg-arrow" x1="250" y1="126" x2="350" y2="175"/>
+        <g><rect class="dg-node" x="10" y="178" width="120" height="96" rx="8"/><text x="70" y="198" text-anchor="middle" class="dg-label mono">VM 1</text><rect x="34" y="210" width="72" height="30" rx="5" fill="#2251d1"/><text x="70" y="230" text-anchor="middle" font-size="12" fill="#fff" class="mono">portal</text><text x="70" y="262" text-anchor="middle" class="dg-label">.env (versão A)</text></g>
+        <g><rect class="dg-node" x="150" y="178" width="120" height="96" rx="8"/><text x="210" y="198" text-anchor="middle" class="dg-label mono">VM 2</text><rect x="174" y="210" width="72" height="30" rx="5" fill="#c23345"/><text x="210" y="230" text-anchor="middle" font-size="12" fill="#fff" class="mono">parado</text><text x="210" y="262" text-anchor="middle" class="dg-label">.env (versão B)</text></g>
+        <g><rect class="dg-node" x="290" y="178" width="120" height="96" rx="8"/><text x="350" y="198" text-anchor="middle" class="dg-label mono">VM 3</text><rect x="314" y="210" width="72" height="30" rx="5" fill="#2251d1"/><text x="350" y="230" text-anchor="middle" font-size="12" fill="#fff" class="mono">portal</text><text x="350" y="262" text-anchor="middle" class="dg-label">.env (versão A)</text></g>
+        <text x="210" y="312" text-anchor="middle" class="dg-label">deploy via SSH, servidor por servidor · sem rollback</text>
+      </svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4. O PROBLEMA ============ -->
+<section class="slide" data-title="O problema">
+  <p class="eyebrow"><span class="act">Ato 1</span> O problema</p>
+  <h2>Seis dores que se repetem todo mês</h2>
+  <div class="cols c2" style="gap:14px 32px;align-content:start">
+    <div class="prob"><b>P1</b><div><h3>Muitos contêineres, nenhum controle</h3><p>Ninguém sabe ao certo quantos contêineres estão rodando, nem em qual servidor.</p></div></div>
+    <div class="prob"><b>P2</b><div><h3>Falha vira indisponibilidade</h3><p>Se um contêiner cai de madrugada, só volta quando alguém percebe e reinicia.</p></div></div>
+    <div class="prob"><b>P3</b><div><h3>Capacidade fixa</h3><p>No fechamento mensal, criar contêineres e reconfigurar o Nginx leva horas.</p></div></div>
+    <div class="prob"><b>P4</b><div><h3>Deploy manual e arriscado</h3><p>Atualização por SSH, à noite, servidor por servidor, sem forma simples de voltar atrás.</p></div></div>
+    <div class="prob"><b>P5</b><div><h3>Ambientes diferentes</h3><p>Arquivos <code>.env</code> distintos em cada servidor; senhas em texto puro.</p></div></div>
+    <div class="prob"><b>P6</b><div><h3>Disponibilidade frágil</h3><p>Uma atualização ou falha derruba parte do serviço para os clientes.</p></div></div>
+  </div>
+  <p class="note">Esses códigos (P1–P6) acompanham toda a apresentação: cada recurso do Kubernetes será ligado a um deles.</p>
+</section>
+
+<!-- ============ 5. POR QUE UMA SOLUÇÃO ============ -->
+<section class="slide" data-title="Por que a empresa precisa de uma solução">
+  <p class="eyebrow"><span class="act">Ato 1</span> Por que mudar</p>
+  <h2>O gargalo não é o contêiner. É quem cuida dele.</h2>
+  <div class="cols c-wide-r">
+    <div class="stack">
+      <p class="lead" style="font-size:19px">Docker resolveu o empacotamento. Mas, com vários servidores, alguém ainda precisa decidir onde rodar, reiniciar o que caiu, escalar e atualizar.</p>
+      <div class="panel"><h3>Hoje, essa "orquestração" é feita por pessoas</h3><p>Isso é lento, sujeito a erro e não funciona às 3 h da manhã.</p></div>
+      <div class="panel"><h3>A TechFlow precisa de uma plataforma que</h3>
+        <ul class="clean"><li>mantenha o número certo de instâncias sozinha;</li><li>substitua o que falhar;</li><li>escale e atualize sem parar o serviço;</li><li>trate configuração como código.</li></ul>
+      </div>
+    </div>
+    <div class="sim" data-sim="versus">
+      <div class="sim-head"><h3>Mesma falha, dois mundos</h3><span class="tag tag-sim">Simulação visual</span></div>
+      <div class="versus">
+        <div class="stack" data-side="manual">
+          <strong style="font-size:15px">Sem orquestração</strong>
+          <div class="vm"><span class="vm-name">VM 1</span><span class="ctr"></span></div>
+          <div class="vm"><span class="vm-name">VM 2</span><span class="ctr"></span></div>
+          <div class="vm"><span class="vm-name">VM 3</span><span class="ctr"></span></div>
+          <div class="status-line ok"></div>
+        </div>
+        <div class="stack" data-side="k8s">
+          <strong style="font-size:15px">Com Kubernetes</strong>
+          <div class="vm"><span class="vm-name">nó 1</span><span class="ctr"></span></div>
+          <div class="vm"><span class="vm-name">nó 2</span><span class="ctr"></span></div>
+          <div class="vm"><span class="vm-name">nó 3</span><span class="ctr"></span></div>
+          <div class="status-line ok"></div>
+        </div>
+      </div>
+      <div class="row"><button class="btn warn" type="button" data-act="fail">Provocar falha</button><button class="btn ghost" type="button" data-act="manual">Chamar o operador</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 6. O QUE É KUBERNETES ============ -->
+<section class="slide" data-title="O que é Kubernetes">
+  <p class="eyebrow"><span class="act">Ato 2</span> Fundamentos</p>
+  <h2>Kubernetes: você declara o estado desejado, o cluster o mantém</h2>
+  <div class="cols c-wide-l">
+    <div class="stack">
+      <blockquote class="panel" style="margin:0;border-left:4px solid var(--cobalt)">
+        <p style="font-size:19px;color:var(--ink)">"Uma plataforma portável, extensível e de código aberto para gerenciar cargas de trabalho e serviços conteinerizados, que facilita a configuração declarativa e a automação."</p>
+        <small>Documentação oficial, kubernetes.io</small>
+      </blockquote>
+      <div class="cols c2" style="flex:none">
+        <div class="panel tight"><h3>Origem</h3><p>Google, 2014, inspirado no Borg. v1.0 em 2015, doado à CNCF.</p></div>
+        <div class="panel tight"><h3>Hoje</h3><p>82% de quem usa contêineres roda K8s em produção (CNCF, 2026).</p></div>
+      </div>
+      <div class="panel tight"><h3>Nome</h3><p>Do grego "timoneiro". Abreviado <strong>K8s</strong>: K + 8 letras + s.</p></div>
+    </div>
+    <div class="stack">
+      <div class="row" style="justify-content:space-between"><h3>O laço de reconciliação</h3><span class="tag tag-sim">Animação</span></div>
+      <div class="loop" data-sim="loop">
+        <div class="panel"><small>1 · Observa</small><h3>Estado atual</h3><p class="mono" style="font-size:14px">2 Pods rodando</p></div>
+        <div class="panel"><small>2 · Compara</small><h3>Estado desejado</h3><p class="mono" style="font-size:14px">replicas: 3</p></div>
+        <div class="panel"><small>3 · Age</small><h3>Corrige</h3><p class="mono" style="font-size:14px">cria +1 Pod</p></div>
+      </div>
+      <div class="panel">
+        <p style="color:var(--ink)">Em vez de dar ordens ("inicie um contêiner na VM 2"), a TechFlow descreve o resultado em YAML ("quero 3 cópias da versão 1.0.0"). <strong>Controladores</strong> repetem esse laço continuamente e corrigem qualquer diferença.</p>
+      </div>
+      <p class="note">Esse único princípio explica auto-healing, escala e rollout, que veremos ao vivo.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 7. ORQUESTRAÇÃO ============ -->
+<section class="slide" data-title="O que é orquestração de contêineres">
+  <p class="eyebrow"><span class="act">Ato 2</span> Fundamentos</p>
+  <h2>Orquestração: automatizar o ciclo de vida dos contêineres em um cluster</h2>
+  <div class="cols c3" style="align-content:start;flex:none">
+    <div class="prob ok"><b>P1</b><div><h3>Agendamento</h3><p>Decide em qual máquina cada contêiner roda, conforme CPU e memória livres.</p></div></div>
+    <div class="prob ok"><b>P2</b><div><h3>Recuperação</h3><p>Substitui instâncias que falham, sem intervenção humana.</p></div></div>
+    <div class="prob ok"><b>P3</b><div><h3>Escala</h3><p>Aumenta ou reduz o número de instâncias conforme a demanda.</p></div></div>
+    <div class="prob ok"><b>P6</b><div><h3>Descoberta e balanceamento</h3><p>Dá um endereço estável e divide o tráfego entre as instâncias.</p></div></div>
+    <div class="prob ok"><b>P4</b><div><h3>Atualizações controladas</h3><p>Troca versões gradualmente e permite reverter.</p></div></div>
+    <div class="prob ok"><b>P5</b><div><h3>Configuração e segredos</h3><p>Injeta parâmetros e credenciais sem alterar a imagem.</p></div></div>
+  </div>
+  <div class="cols c2" style="flex:none;margin-top:6px">
+    <div class="panel"><h3>Contêiner</h3><p>Processo isolado pelo kernel (namespaces + cgroups), criado a partir de uma imagem OCI. Compartilha o kernel do host, por isso inicia em segundos.</p></div>
+    <div class="panel"><h3>Por que um orquestrador?</h3><p>Com 3 contêineres, <code>docker run</code> basta. Com dezenas de serviços, réplicas e servidores, essas tarefas manuais deixam de ser viáveis: é exatamente onde a TechFlow está.</p></div>
+  </div>
+</section>
+
+<!-- ============ 8. DOCKER VS KUBERNETES ============ -->
+<section class="slide" data-title="Docker vs Kubernetes">
+  <p class="eyebrow"><span class="act">Ato 2</span> Fundamentos</p>
+  <h2>Docker e Kubernetes não competem: trabalham em camadas diferentes</h2>
+  <div class="diagram-wrap" style="flex:none">
+  <svg class="diagram" viewBox="0 0 1150 120" role="img" aria-label="Fluxo: código, docker build gera imagem, registry armazena, Kubernetes executa via containerd">
+    <defs><marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4a566c"/></marker></defs>
+    <g font-size="15">
+      <rect class="dg-box" x="0" y="20" width="170" height="70" rx="10"/><text x="85" y="52" text-anchor="middle" font-weight="600">Código</text><text x="85" y="74" text-anchor="middle" class="dg-label">server.js + Dockerfile</text>
+      <line x1="170" y1="55" x2="235" y2="55" stroke="#4a566c" stroke-width="1.6" marker-end="url(#arrow2)"/>
+      <rect class="dg-cp" x="240" y="20" width="200" height="70" rx="10"/><text x="340" y="52" text-anchor="middle" font-weight="600">Docker</text><text x="340" y="74" text-anchor="middle" class="dg-label mono">docker build</text>
+      <line x1="440" y1="55" x2="505" y2="55" stroke="#4a566c" stroke-width="1.6" marker-end="url(#arrow2)"/>
+      <rect class="dg-box" x="510" y="20" width="190" height="70" rx="10"/><text x="605" y="52" text-anchor="middle" font-weight="600">Imagem OCI</text><text x="605" y="74" text-anchor="middle" class="dg-label mono">techflow-portal:1.0.0</text>
+      <line x1="700" y1="55" x2="765" y2="55" stroke="#4a566c" stroke-width="1.6" marker-end="url(#arrow2)"/>
+      <rect class="dg-cp" x="770" y="20" width="200" height="70" rx="10"/><text x="870" y="52" text-anchor="middle" font-weight="600">Kubernetes</text><text x="870" y="74" text-anchor="middle" class="dg-label">orquestra no cluster</text>
+      <line x1="970" y1="55" x2="1010" y2="55" stroke="#4a566c" stroke-width="1.6" marker-end="url(#arrow2)"/>
+      <rect class="dg-box" x="1015" y="20" width="135" height="70" rx="10"/><text x="1082" y="52" text-anchor="middle" font-weight="600">containerd</text><text x="1082" y="74" text-anchor="middle" class="dg-label">executa (CRI)</text>
+    </g>
+  </svg>
+  </div>
+  <div class="tbl-wrap">
+  <table class="tbl">
+    <thead><tr><th>Aspecto</th><th>Docker</th><th>Kubernetes</th></tr></thead>
+    <tbody>
+      <tr><td>Função</td><td>Construir imagens e executar contêineres em <strong>um host</strong></td><td>Orquestrar contêineres em <strong>um cluster de vários hosts</strong></td></tr>
+      <tr><td>Unidade</td><td>Contêiner</td><td>Pod (um ou mais contêineres)</td></tr>
+      <tr><td>Escala</td><td>Manual: repetir <code>docker run</code></td><td>Declarativa: <code>replicas: 3</code>, HPA</td></tr>
+      <tr><td>Falhas</td><td>Política de reinício local</td><td>Recriação em qualquer nó, probes, ReplicaSet</td></tr>
+      <tr><td>Rede</td><td>Portas publicadas no host</td><td>Service com IP virtual, DNS interno e balanceamento</td></tr>
+      <tr><td>Atualização</td><td>Parar e subir de novo</td><td>Rolling update com histórico e rollback</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note">Desde a v1.24 (2022), o Kubernetes não usa o Docker como runtime, e sim o containerd ou o CRI-O. Imagens construídas com Docker continuam funcionando, porque seguem o padrão OCI.</p>
+</section>
+
+<!-- ============ 9. ARQUITETURA GERAL ============ -->
+<section class="slide" data-title="Arquitetura geral do Kubernetes">
+  <p class="eyebrow"><span class="act">Ato 2</span> Arquitetura</p>
+  <h2>Um cérebro (Control Plane) e as mãos (Worker Nodes)</h2>
+  <div class="sim" data-sim="flow" style="flex:1">
+    <div class="sim-head">
+      <p data-caption style="font-size:16px;flex:1;min-width:0">Clique em um componente para ver sua função, ou simule o que acontece após <code>kubectl apply</code>.</p>
+      <div class="row"><span class="tag tag-sim">Simulação visual</span><button class="btn" type="button" data-act="play">Simular kubectl apply</button></div>
+    </div>
+    <div class="diagram-wrap" style="flex:1;min-height:0">
+    <svg class="diagram" viewBox="0 0 1130 430" role="img" aria-label="Arquitetura do Kubernetes: kubectl, Control Plane com API Server, etcd, Scheduler e Controller Manager; dois worker nodes com kubelet, kube-proxy, runtime e Pods">
+      <defs><marker id="arrow3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2251d1"/></marker></defs>
+      <!-- kubectl -->
+      <g class="dg-hot" tabindex="0" data-name="kubectl" data-desc="cliente de linha de comando. Envia o estado desejado (YAML) ao API Server via HTTPS/REST.">
+        <rect class="dg-box" x="10" y="40" width="130" height="56" rx="10"/><text x="75" y="66" text-anchor="middle" font-weight="600" class="mono">kubectl</text><text x="75" y="84" text-anchor="middle" class="dg-label">você / CI-CD</text>
+      </g>
+      <g class="dg-step" data-step="1"><line x1="140" y1="68" x2="228" y2="68" stroke="#2251d1" stroke-width="2.4" marker-end="url(#arrow3)"/><circle cx="184" cy="54" r="11" fill="#2251d1"/><text x="184" y="59" text-anchor="middle" font-size="13" fill="#fff">1</text></g>
+      <!-- Control plane -->
+      <rect x="230" y="10" width="560" height="185" rx="14" fill="none" stroke="#2251d1" stroke-width="1.5"/>
+      <text x="246" y="32" font-size="13" font-weight="700" fill="#2251d1" class="mono">CONTROL PLANE</text>
+      <g class="dg-hot" tabindex="0" data-name="kube-apiserver" data-desc="porta de entrada única do cluster. Autentica, autoriza (RBAC), valida e grava os objetos no etcd. Todos os componentes conversam apenas com ele.">
+        <rect class="dg-cp" x="250" y="45" width="190" height="56" rx="10"/><text x="345" y="71" text-anchor="middle" font-weight="600">API Server</text><text x="345" y="89" text-anchor="middle" class="dg-label">porta de entrada</text>
+      </g>
+      <g class="dg-hot" tabindex="0" data-name="etcd" data-desc="banco chave-valor distribuído (consenso Raft) que guarda todo o estado do cluster. Precisa de backup.">
+        <rect class="dg-cp" x="580" y="45" width="190" height="56" rx="10"/><text x="675" y="71" text-anchor="middle" font-weight="600">etcd</text><text x="675" y="89" text-anchor="middle" class="dg-label">estado do cluster</text>
+      </g>
+      <line x1="440" y1="73" x2="578" y2="73" stroke="#4a566c" stroke-width="1.6" marker-end="url(#arrow3)" marker-start="url(#arrow3)"/>
+      <g class="dg-hot" tabindex="0" data-name="kube-controller-manager" data-desc="executa os controladores (Deployment, ReplicaSet, Node...). Cada um é um laço que compara o estado desejado com o atual e corrige a diferença.">
+        <rect class="dg-cp" x="250" y="122" width="250" height="56" rx="10"/><text x="375" y="148" text-anchor="middle" font-weight="600">Controller Manager</text><text x="375" y="166" text-anchor="middle" class="dg-label">laços de reconciliação</text>
+      </g>
+      <g class="dg-hot" tabindex="0" data-name="kube-scheduler" data-desc="escolhe o nó de cada Pod novo: filtra os nós que comportam os requests de CPU/memória e pontua os melhores.">
+        <rect class="dg-cp" x="520" y="122" width="250" height="56" rx="10"/><text x="645" y="148" text-anchor="middle" font-weight="600">Scheduler</text><text x="645" y="166" text-anchor="middle" class="dg-label">decide onde cada Pod roda</text>
+      </g>
+      <g class="dg-step" data-step="2"><circle cx="232" cy="150" r="11" fill="#2251d1"/><text x="232" y="155" text-anchor="middle" font-size="13" fill="#fff">2</text></g>
+      <g class="dg-step" data-step="3"><circle cx="788" cy="150" r="11" fill="#2251d1"/><text x="788" y="155" text-anchor="middle" font-size="13" fill="#fff">3</text></g>
+      <!-- links CP → nodes -->
+      <g class="dg-step" data-step="4"><line x1="345" y1="195" x2="300" y2="248" stroke="#2251d1" stroke-width="2.4" marker-end="url(#arrow3)"/><line x1="345" y1="195" x2="740" y2="248" stroke="#2251d1" stroke-width="2.4" marker-end="url(#arrow3)"/><circle cx="330" cy="222" r="11" fill="#2251d1"/><text x="330" y="227" text-anchor="middle" font-size="13" fill="#fff">4</text></g>
+      <text x="560" y="230" text-anchor="middle" class="dg-label">watch: os nós observam o API Server</text>
+      <!-- nodes -->
+      <g>
+        <rect class="dg-node" x="150" y="250" width="410" height="170" rx="12"/><text x="166" y="272" font-size="13" font-weight="700" class="mono" fill="#4a566c">WORKER NODE 1</text>
+        <g class="dg-hot" tabindex="0" data-name="kubelet" data-desc="agente em cada nó. Recebe os Pods atribuídos, pede ao runtime para criar os contêineres, executa as probes e reporta o status."><rect class="dg-box" x="166" y="284" width="120" height="44" rx="8"/><text x="226" y="311" text-anchor="middle" font-weight="600">kubelet</text></g>
+        <g class="dg-hot" tabindex="0" data-name="kube-proxy" data-desc="programa regras de rede no nó para que o IP virtual de um Service encaminhe o tráfego aos Pods prontos."><rect class="dg-box" x="296" y="284" width="120" height="44" rx="8"/><text x="356" y="311" text-anchor="middle" font-weight="600">kube-proxy</text></g>
+        <g class="dg-hot" tabindex="0" data-name="Container runtime" data-desc="software que executa os contêineres via CRI, como containerd ou CRI-O."><rect class="dg-box" x="426" y="284" width="120" height="44" rx="8"/><text x="486" y="311" text-anchor="middle" font-weight="600">containerd</text></g>
+        <g class="dg-hot" tabindex="0" data-name="Pod" data-desc="menor unidade do Kubernetes: um ou mais contêineres que compartilham IP e volumes. É descartável e substituído quando falha.">
+          <rect x="166" y="345" width="120" height="58" rx="8" fill="#e4ebfb" stroke="#2251d1"/><text x="226" y="371" text-anchor="middle" font-weight="600">Pod</text><text x="226" y="390" text-anchor="middle" class="dg-label mono">[portal]</text>
+          <rect x="296" y="345" width="120" height="58" rx="8" fill="#e4ebfb" stroke="#2251d1"/><text x="356" y="371" text-anchor="middle" font-weight="600">Pod</text><text x="356" y="390" text-anchor="middle" class="dg-label mono">[portal]</text>
+        </g>
+      </g>
+      <g>
+        <rect class="dg-node" x="600" y="250" width="410" height="170" rx="12"/><text x="616" y="272" font-size="13" font-weight="700" class="mono" fill="#4a566c">WORKER NODE 2</text>
+        <rect class="dg-box" x="616" y="284" width="120" height="44" rx="8"/><text x="676" y="311" text-anchor="middle" font-weight="600">kubelet</text>
+        <rect class="dg-box" x="746" y="284" width="120" height="44" rx="8"/><text x="806" y="311" text-anchor="middle" font-weight="600">kube-proxy</text>
+        <rect class="dg-box" x="876" y="284" width="120" height="44" rx="8"/><text x="936" y="311" text-anchor="middle" font-weight="600">containerd</text>
+        <rect x="616" y="345" width="120" height="58" rx="8" fill="#e4ebfb" stroke="#2251d1"/><text x="676" y="371" text-anchor="middle" font-weight="600">Pod</text><text x="676" y="390" text-anchor="middle" class="dg-label mono">[portal]</text>
+      </g>
+      <g class="dg-step" data-step="5"><path d="M1010 330 C 1080 330, 1080 120, 792 75" stroke="#0b7f61" stroke-width="2.4" fill="none" marker-end="url(#arrow3)"/><circle cx="1066" cy="230" r="11" fill="#0b7f61"/><text x="1066" y="235" text-anchor="middle" font-size="13" fill="#fff">5</text><text x="1076" y="210" class="dg-label" text-anchor="end">status</text></g>
+    </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 10. CONTROL PLANE ============ -->
+<section class="slide" data-title="Control Plane e seus componentes">
+  <p class="eyebrow"><span class="act">Ato 2</span> Arquitetura</p>
+  <h2>Control Plane: quem decide no cluster</h2>
+  <div class="cols c2" style="align-content:start">
+    <div class="panel"><p class="eyebrow">kube-apiserver</p><h3>A recepção do cluster</h3><p>Única porta de entrada. Autentica, autoriza (RBAC), valida e persiste. Na TechFlow, é quem recebe o <code>kubectl apply</code> da equipe e da pipeline.</p></div>
+    <div class="panel"><p class="eyebrow">etcd</p><h3>O livro de registros</h3><p>Banco chave-valor com consenso Raft. Guarda o estado desejado e o atual. Em produção: 3 ou 5 membros e backup.</p></div>
+    <div class="panel"><p class="eyebrow">kube-scheduler</p><h3>O alocador</h3><p>Filtra os nós que comportam o Pod (CPU, memória, regras) e escolhe o melhor. Apenas grava a decisão; não inicia contêineres.</p></div>
+    <div class="panel"><p class="eyebrow">kube-controller-manager</p><h3>Os supervisores</h3><p>Controladores de Deployment, ReplicaSet, Node, Job... Cada um corrige uma diferença específica. <strong>Resolve P1 e P2.</strong></p></div>
+  </div>
+  <div class="panel" style="background:var(--cobalt-soft);border-color:transparent">
+    <p style="color:var(--ink)"><strong>Regra de ouro:</strong> nenhum componente fala diretamente com outro. Todos leem e escrevem no API Server e recebem notificações de mudança (<em>watch</em>). Se um componente reinicia, ele simplesmente retoma a reconciliação a partir do estado salvo no etcd.</p>
+  </div>
+</section>
+
+<!-- ============ 11. WORKER NODES, PODS ============ -->
+<section class="slide" data-title="Worker Nodes, Pods e Containers">
+  <p class="eyebrow"><span class="act">Ato 2</span> Arquitetura</p>
+  <h2>Worker Nodes executam. O Pod é a menor unidade.</h2>
+  <div class="cols c2">
+    <div class="stack">
+      <div class="panel"><p class="eyebrow">kubelet</p><p>Agente de cada nó: cria os contêineres via runtime, executa as <strong>probes</strong> de saúde e reporta o status.</p></div>
+      <div class="panel"><p class="eyebrow">kube-proxy</p><p>Configura as regras de rede que fazem o <strong>Service</strong> encaminhar o tráfego para os Pods.</p></div>
+      <div class="panel"><p class="eyebrow">container runtime</p><p><strong>containerd</strong> ou CRI-O: baixa a imagem e executa o contêiner (interface CRI).</p></div>
+      <div class="panel" style="background:var(--amber-soft);border-color:transparent"><p style="color:var(--ink)"><strong>Pods são descartáveis.</strong> Um Pod com falha não é consertado: é <strong>substituído</strong> por outro, com novo nome e novo IP. Por isso usamos Deployment (para recriar) e Service (para ter um endereço fixo).</p></div>
+    </div>
+    <div class="panel stack">
+      <h3>Anatomia de um Pod da TechFlow</h3>
+      <div class="diagram-wrap" style="flex:1">
+      <svg class="diagram" viewBox="0 0 460 330" role="img" aria-label="Pod com IP próprio contendo o contêiner portal na porta 8080, recebendo variáveis do ConfigMap, do Secret e da Downward API, com probes readyz e healthz">
+        <rect x="20" y="20" width="420" height="250" rx="16" fill="#e4ebfb" stroke="#2251d1" stroke-width="2"/>
+        <text x="40" y="48" font-weight="700" font-size="16">Pod  techflow-portal-5b4c6d956-wmgf2</text>
+        <text x="40" y="70" class="dg-label mono">IP 10.244.0.3 · namespace techflow</text>
+        <rect x="40" y="88" width="230" height="160" rx="10" fill="#fff" stroke="#4a566c"/>
+        <text x="155" y="114" text-anchor="middle" font-weight="600">contêiner "portal"</text>
+        <text x="155" y="136" text-anchor="middle" class="dg-label mono">techflow-portal:1.0.0</text>
+        <text x="155" y="158" text-anchor="middle" class="dg-label mono">porta 8080 · usuário 1000</text>
+        <text x="155" y="186" text-anchor="middle" class="dg-label">CPU 50m–250m</text>
+        <text x="155" y="206" text-anchor="middle" class="dg-label">memória 64–128 Mi</text>
+        <rect x="290" y="88" width="132" height="44" rx="8" fill="#def3ec" stroke="#0b7f61"/><text x="356" y="115" text-anchor="middle" font-size="13" class="mono">/readyz</text>
+        <rect x="290" y="142" width="132" height="44" rx="8" fill="#def3ec" stroke="#0b7f61"/><text x="356" y="169" text-anchor="middle" font-size="13" class="mono">/healthz</text>
+        <text x="356" y="210" text-anchor="middle" class="dg-label">probes do kubelet</text>
+        <text x="40" y="300" class="dg-label">env: ConfigMap · Secret · Downward API (Pod, IP, nó)</text>
+      </svg>
+      </div>
+      <p class="note">Valores reais do <code>03-deployment.yaml</code> usado na demonstração.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 12. DEPLOYMENTS E REPLICASETS ============ -->
+<section class="slide" data-title="Deployments e ReplicaSets">
+  <p class="eyebrow"><span class="act">Ato 2</span> Recursos</p>
+  <h2>Deployment → ReplicaSet → Pods</h2>
+  <div class="cols c-wide-r">
+    <div class="stack">
+      <div class="panel"><p class="eyebrow">Deployment</p><p>Descreve a aplicação: imagem, réplicas, estratégia de atualização. Guarda o histórico de versões para <strong>rollback</strong>. Resolve <strong>P1 e P4</strong>.</p></div>
+      <div class="panel"><p class="eyebrow">ReplicaSet</p><p>Criado pelo Deployment, um por versão. Garante que existam sempre <strong>N Pods</strong> idênticos. Resolve <strong>P2 e P3</strong>.</p></div>
+      <div class="term-head"><span>03-deployment.yaml (trecho)</span></div>
+<pre class="term"><span class="k">kind</span>: Deployment
+<span class="k">spec</span>:
+  <span class="k">replicas</span>: <span class="s">1</span>        <span class="c"># estado desejado</span>
+  <span class="k">selector</span>:
+    <span class="k">matchLabels</span>: { app: techflow-portal }
+  <span class="k">template</span>:            <span class="c"># molde de cada Pod</span>
+    <span class="k">spec</span>:
+      <span class="k">containers</span>:
+        - <span class="k">image</span>: <span class="s">techflow-portal:1.0.0</span></pre>
+    </div>
+    <div class="sim" data-sim="cluster" data-replicas="1" style="flex:1">
+      <div class="sim-head"><h3>Escale o Deployment</h3><span class="tag tag-sim">Simulação visual</span></div>
+      <p class="note" data-status></p>
+      <div class="cluster"><span class="cluster-label">ReplicaSet · Pods</span></div>
+      <div class="row">
+        <button class="btn ghost" type="button" data-act="scale-">− réplica</button>
+        <button class="btn" type="button" data-act="scale+">+ réplica</button>
+        <button class="btn ghost" type="button" data-act="reset">Reiniciar</button>
+      </div>
+      <div class="sim-log" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 13. SERVICES E INGRESS ============ -->
+<section class="slide" data-title="Services e Ingress">
+  <p class="eyebrow"><span class="act">Ato 2</span> Recursos</p>
+  <h2>Service: um endereço fixo para Pods que mudam</h2>
+  <div class="cols c-wide-r">
+    <div class="stack">
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Tipo</th><th>Acesso</th></tr></thead>
+        <tbody>
+          <tr><td>ClusterIP</td><td>Só dentro do cluster (microsserviços)</td></tr>
+          <tr><td>NodePort</td><td>Porta 30000–32767 em cada nó. <strong>Usado no laboratório: 30080</strong></td></tr>
+          <tr><td>LoadBalancer</td><td>Balanceador do provedor de nuvem</td></tr>
+        </tbody>
+      </table></div>
+      <div class="panel"><p class="eyebrow">Ingress</p><p>Regras HTTP por domínio e caminho (<code>techflow.local → Service</code>). Precisa de um controlador instalado.</p></div>
+      <div class="panel" style="background:var(--amber-soft);border-color:transparent"><p style="color:var(--ink);font-size:15px"><strong>Atualização 2026:</strong> o controlador comunitário <em>Ingress NGINX</em> foi aposentado em março de 2026. A API Ingress continua válida, mas a recomendação para novos projetos é a <strong>Gateway API</strong>.</p></div>
+    </div>
+    <div class="sim" data-sim="cluster" data-replicas="3" style="flex:1">
+      <div class="sim-head"><h3>Service distribuindo requisições</h3><span class="tag tag-sim">Simulação visual</span></div>
+      <div class="lb">
+        <div class="lb-svc">Service<br>techflow-<wbr>portal<br><small style="font-weight:400;word-break:break-all">app=techflow-portal</small></div>
+        <div class="cluster"><span class="cluster-label">Pods prontos</span></div>
+      </div>
+      <div class="row"><span class="note">respostas: <strong data-ok>0</strong> · sem Pod disponível: <strong data-fail>0</strong></span></div>
+      <div class="row">
+        <button class="btn" type="button" data-act="traffic">Enviar tráfego</button>
+        <button class="btn warn" type="button" data-act="kill">Derrubar um Pod</button>
+      </div>
+      <p class="note">O contador de cada Pod mostra quantas requisições ele atendeu. Pods em falha saem do balanceamento automaticamente. Resolve <strong>P3 e P6</strong>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 14. CONFIGMAPS E SECRETS ============ -->
+<section class="slide" data-title="ConfigMaps e Secrets">
+  <p class="eyebrow"><span class="act">Ato 2</span> Recursos</p>
+  <h2>Mesma imagem, configuração externa</h2>
+  <div class="cols c3">
+    <div class="stack">
+      <div class="term-head"><span>01-configmap.yaml</span></div>
+<pre class="term"><span class="k">kind</span>: ConfigMap
+<span class="k">metadata</span>:
+  <span class="k">name</span>: portal-config
+<span class="k">data</span>:
+  <span class="k">COMPANY_NAME</span>: <span class="s">"TechFlow Solutions"</span>
+  <span class="k">APP_ENVIRONMENT</span>: <span class="s">"producao"</span>
+  <span class="k">WELCOME_MESSAGE</span>: <span class="s">"Bem-vindo..."</span>
+  <span class="k">LOG_LEVEL</span>: <span class="s">"info"</span></pre>
+      <p class="note">Dados <strong>não sensíveis</strong>: ambiente, mensagens, flags.</p>
+    </div>
+    <div class="stack">
+      <div class="term-head"><span>02-secret.yaml</span></div>
+<pre class="term"><span class="k">kind</span>: Secret
+<span class="k">metadata</span>:
+  <span class="k">name</span>: portal-secret
+<span class="k">type</span>: Opaque
+<span class="k">stringData</span>:
+  <span class="k">DATABASE_PASSWORD</span>: <span class="s">"..."</span>
+  <span class="k">API_TOKEN</span>: <span class="s">"..."</span></pre>
+      <p class="note">Dados <strong>sensíveis</strong>, com acesso controlado por RBAC.</p>
+    </div>
+    <div class="stack">
+      <div class="term-head"><span>03-deployment.yaml (trecho)</span></div>
+<pre class="term"><span class="k">envFrom</span>:
+  - <span class="k">configMapRef</span>:
+      <span class="k">name</span>: portal-config
+  - <span class="k">secretRef</span>:
+      <span class="k">name</span>: portal-secret</pre>
+      <div class="panel tight"><p>Resolve <strong>P5</strong>: o mesmo artefato vai de homologação para produção; só a configuração muda.</p></div>
+    </div>
+  </div>
+  <div class="panel" style="background:var(--red-soft);border-color:transparent">
+    <p style="color:var(--ink)"><strong>Cuidado:</strong> por padrão, um Secret é apenas <strong>codificado em base64</strong>, não criptografado. No laboratório, mostramos isso com <code>kubectl get secret -o yaml</code>. Em produção: criptografia em repouso no etcd, RBAC restrito e cofre externo.</p>
+  </div>
+</section>
+
+<!-- ============ 15. ESCALABILIDADE, AUTO-HEALING, HA ============ -->
+<section class="slide" data-title="Escalabilidade, auto-healing e alta disponibilidade">
+  <p class="eyebrow"><span class="act">Ato 2</span> Funcionalidades</p>
+  <h2>Escalar, se recuperar e continuar no ar</h2>
+  <div class="cols c-wide-r">
+    <div class="stack">
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Falha</th><th>Quem percebe → reação</th></tr></thead>
+        <tbody>
+          <tr><td>Processo termina</td><td>kubelet → reinicia o contêiner (RESTARTS+1)</td></tr>
+          <tr><td>App travado</td><td>livenessProbe → mata e reinicia</td></tr>
+          <tr><td>App não pronto</td><td>readinessProbe → sai do Service</td></tr>
+          <tr><td>Pod excluído</td><td>ReplicaSet → cria substituto</td></tr>
+          <tr><td>Nó inteiro cai</td><td>Node controller → Pods recriados em outro nó</td></tr>
+        </tbody>
+      </table></div>
+      <div class="cols c2" style="flex:none">
+        <div class="panel tight"><p class="eyebrow">Escala horizontal</p><p>Mais Pods, não máquinas maiores. Manual (<code>kubectl scale</code>) ou automática (HPA por CPU).</p></div>
+        <div class="panel tight"><p class="eyebrow">Alta disponibilidade</p><p>Réplicas em nós e zonas diferentes, Control Plane com 3+ nós, PodDisruptionBudget.</p></div>
+      </div>
+    </div>
+    <div class="sim" data-sim="cluster" data-replicas="3" style="flex:1">
+      <div class="sim-head"><h3>Auto-healing: clique em um Pod para excluí-lo</h3><span class="tag tag-sim">Simulação visual</span></div>
+      <p class="note" data-status></p>
+      <div class="cluster"><span class="cluster-label">desejado: 3 réplicas</span></div>
+      <div class="row">
+        <button class="btn warn" type="button" data-act="kill">Excluir Pod aleatório</button>
+        <button class="btn ghost" type="button" data-act="scale+">+ réplica</button>
+        <button class="btn ghost" type="button" data-act="scale-">− réplica</button>
+      </div>
+      <div class="sim-log" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 16. ARQUITETURA PROPOSTA ============ -->
+<section class="slide" data-title="Arquitetura proposta para a TechFlow">
+  <p class="eyebrow"><span class="act">Ato 3</span> A solução</p>
+  <h2>Arquitetura proposta: cada dor tem um recurso responsável</h2>
+  <div class="cols c-wide-l">
+    <div class="panel" style="padding:10px">
+      <div class="diagram-wrap" style="height:100%">
+      <svg class="diagram" viewBox="0 0 640 450" role="img" aria-label="Usuários acessam Ingress, que encaminha ao Service, que balanceia entre Pods de um Deployment com HPA, ConfigMap e Secret, no namespace techflow">
+        <defs><marker id="arrow4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4a566c"/></marker></defs>
+        <rect class="dg-box" x="250" y="6" width="140" height="40" rx="8"/><text x="320" y="31" text-anchor="middle" font-weight="600">Usuários</text>
+        <line x1="320" y1="46" x2="320" y2="72" stroke="#4a566c" stroke-width="1.6" marker-end="url(#arrow4)"/>
+        <rect x="14" y="76" width="612" height="368" rx="14" fill="none" stroke="#2251d1" stroke-width="1.5" stroke-dasharray="6 4"/>
+        <text x="30" y="100" font-size="13" font-weight="700" fill="#2251d1" class="mono">CLUSTER KUBERNETES · namespace techflow</text>
+        <rect class="dg-cp" x="210" y="112" width="220" height="44" rx="8"/><text x="320" y="139" text-anchor="middle" font-weight="600">Ingress / Gateway</text>
+        <line x1="320" y1="156" x2="320" y2="180" stroke="#4a566c" stroke-width="1.6" marker-end="url(#arrow4)"/>
+        <rect class="dg-cp" x="210" y="184" width="220" height="44" rx="8"/><text x="320" y="211" text-anchor="middle" font-weight="600">Service techflow-portal</text>
+        <line x1="270" y1="228" x2="150" y2="282" stroke="#4a566c" stroke-width="1.6" marker-end="url(#arrow4)"/><line x1="320" y1="228" x2="320" y2="282" stroke="#4a566c" stroke-width="1.6" marker-end="url(#arrow4)"/><line x1="370" y1="228" x2="490" y2="282" stroke="#4a566c" stroke-width="1.6" marker-end="url(#arrow4)"/>
+        <rect x="40" y="250" width="560" height="110" rx="12" fill="#f8fafc" stroke="#4a566c" stroke-dasharray="5 4"/>
+        <text x="56" y="270" class="dg-label mono">Deployment techflow-portal · HPA 2–6</text>
+        <rect x="90" y="284" width="120" height="56" rx="8" fill="#e4ebfb" stroke="#2251d1"/><text x="150" y="317" text-anchor="middle" font-weight="600">Pod</text>
+        <rect x="260" y="284" width="120" height="56" rx="8" fill="#e4ebfb" stroke="#2251d1"/><text x="320" y="317" text-anchor="middle" font-weight="600">Pod</text>
+        <rect x="430" y="284" width="120" height="56" rx="8" fill="#e4ebfb" stroke="#2251d1"/><text x="490" y="317" text-anchor="middle" font-weight="600">Pod</text>
+        <rect class="dg-box" x="90" y="378" width="200" height="44" rx="8"/><text x="190" y="405" text-anchor="middle" font-weight="600">ConfigMap</text>
+        <rect class="dg-box" x="350" y="378" width="200" height="44" rx="8"/><text x="450" y="405" text-anchor="middle" font-weight="600">Secret</text>
+        <line x1="190" y1="378" x2="190" y2="362" stroke="#4a566c" stroke-width="1.6" marker-end="url(#arrow4)"/><line x1="450" y1="378" x2="450" y2="362" stroke="#4a566c" stroke-width="1.6" marker-end="url(#arrow4)"/>
+      </svg>
+      </div>
+    </div>
+    <div class="stack" style="gap:9px">
+      <div class="prob ok"><b>P1</b><div><h3>Deployment + Namespace</h3><p>Todo o estado em YAML versionado, isolado no namespace.</p></div></div>
+      <div class="prob ok"><b>P2</b><div><h3>ReplicaSet + probes</h3><p>Falhas detectadas e corrigidas automaticamente.</p></div></div>
+      <div class="prob ok"><b>P3</b><div><h3>Réplicas + HPA</h3><p>Capacidade ajustada em segundos.</p></div></div>
+      <div class="prob ok"><b>P4</b><div><h3>Rolling update + rollback</h3><p>Deploy em horário comercial, com volta imediata.</p></div></div>
+      <div class="prob ok"><b>P5</b><div><h3>ConfigMap + Secret</h3><p>Mesma imagem em todos os ambientes.</p></div></div>
+      <div class="prob ok"><b>P6</b><div><h3>Service + readiness</h3><p>Tráfego só para Pods saudáveis.</p></div></div>
+      <p class="note" style="margin-top:4px">Produção: cluster gerenciado (EKS, AKS ou GKE), 3+ nós em zonas diferentes. Laboratório: a mesma arquitetura em um Minikube de um nó.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 17. TECNOLOGIAS ============ -->
+<section class="slide" data-title="Tecnologias utilizadas">
+  <p class="eyebrow"><span class="act">Ato 3</span> A solução</p>
+  <h2>Ferramentas reais, escolhidas pelo papel que cumprem</h2>
+  <div class="tbl-wrap">
+  <table class="tbl">
+    <thead><tr><th>Tecnologia</th><th>Versão testada</th><th>Papel no projeto</th><th>Por que esta escolha</th></tr></thead>
+    <tbody>
+      <tr><td>Docker</td><td>29.x</td><td>Construir as imagens 1.0.0, 2.0.0 e 3.0.0-bug</td><td>Padrão de mercado para gerar imagens OCI</td></tr>
+      <tr><td>Minikube</td><td>v1.39.0</td><td>Cluster Kubernetes local de um nó</td><td>Cluster real e completo, sem custo de nuvem, ideal para sala de aula</td></tr>
+      <tr><td>Kubernetes</td><td>v1.37.0</td><td>Orquestração</td><td>Versão estável mais recente (agosto de 2026)</td></tr>
+      <tr><td>kubectl</td><td>v1.36 / v1.37</td><td>Enviar YAML e inspecionar o cluster</td><td>CLI oficial que conversa com o API Server</td></tr>
+      <tr><td>Node.js 22</td><td>imagem node:22-alpine</td><td>Backend do TechFlow Portal</td><td>Só módulos nativos: sem <code>npm install</code>, imagem pequena</td></tr>
+      <tr><td>HTML, CSS e JS</td><td>—</td><td>Interface que mostra qual Pod respondeu</td><td>Torna visível o balanceamento e a versão</td></tr>
+      <tr><td>YAML</td><td>—</td><td>5 manifests + 2 opcionais (Ingress, HPA)</td><td>Infraestrutura como código, versionável no Git</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note">Tudo foi executado e validado em 18/11/2026: Minikube v1.39.0 com driver Docker, Kubernetes v1.37.0 e runtime containerd 2.3.4.</p>
+</section>
+
+<!-- ============ 18. A APLICAÇÃO ============ -->
+<section class="slide" data-title="A aplicação desenvolvida">
+  <p class="eyebrow"><span class="act">Ato 3</span> A solução</p>
+  <h2>TechFlow Portal: uma aplicação feita para mostrar o cluster</h2>
+  <div class="cols c-wide-r">
+    <div class="stack">
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Rota</th><th>Função</th></tr></thead>
+        <tbody>
+          <tr><td><code>GET /</code></td><td>Interface web</td></tr>
+          <tr><td><code>GET /api/info</code></td><td>Pod, IP, versão, ConfigMap e status do Secret</td></tr>
+          <tr><td><code>GET /readyz</code></td><td>readinessProbe (falha de propósito na 3.0.0-bug)</td></tr>
+          <tr><td><code>GET /healthz</code></td><td>livenessProbe</td></tr>
+          <tr><td><code>POST /api/crash</code></td><td>Encerra o processo, para provocar a recuperação</td></tr>
+        </tbody>
+      </table></div>
+      <div class="row" style="gap:8px">
+        <span class="pod v1" style="cursor:default;width:auto;height:auto;padding:6px 10px;flex-direction:row;animation:none"><span class="ver">v1.0.0</span>&nbsp;azul</span>
+        <span class="pod v2" style="cursor:default;width:auto;height:auto;padding:6px 10px;flex-direction:row;animation:none"><span class="ver">v2.0.0</span>&nbsp;verde</span>
+        <span class="pod v3" style="cursor:default;width:auto;height:auto;padding:6px 10px;flex-direction:row;animation:none"><span class="ver">v3.0.0-bug</span>&nbsp;defeito</span>
+      </div>
+      <p class="note">O segredo nunca é exibido: a tela mostra apenas se ele existe e uma impressão digital SHA-256 de 8 caracteres.</p>
+    </div>
+    <figure class="shot" style="margin:0">
+      <img src="img/portal-v1.png" alt="Captura de tela do TechFlow Portal versão 1.0.0 rodando no Minikube, com três Pods atendendo requisições">
+      <figcaption><span class="tag tag-real">Captura real · Minikube · 3 Pods</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============ 19. DEMO 1: IMPLANTAÇÃO ============ -->
+<section class="slide" data-title="Demonstração 1: implantação no Kubernetes">
+  <p class="eyebrow"><span class="act">Ato 4</span> Demonstração 1 de 5 <span class="tag tag-real">Execução real</span></p>
+  <h2>Da imagem Docker ao Pod em execução</h2>
+  <div class="cols c-wide-l">
+    <div class="stack">
+      <div class="term-head"><span>Terminal</span><button class="copy" type="button" data-copy="cmd-d1">copiar</button></div>
+<pre class="term" id="cmd-d1"><span class="c"># 1. Construir a imagem e carregá-la no cluster</span>
+<span class="p">$ </span>docker build -t techflow-portal:1.0.0 --build-arg APP_VERSION=1.0.0 app/
+<span class="p">$ </span>minikube image load techflow-portal:1.0.0
+<span class="c"># 2. Enviar o estado desejado ao API Server</span>
+<span class="p">$ </span>kubectl apply -f k8s/
+<span class="p">$ </span>kubectl rollout status deployment/techflow-portal -n techflow
+<span class="c"># 3. Ver a hierarquia Deployment → ReplicaSet → Pod</span>
+<span class="p">$ </span>kubectl get deploy,rs,pods,svc -n techflow
+<span class="c"># 4. Abrir no navegador (manter o terminal aberto)</span>
+<span class="p">$ </span>minikube service techflow-portal -n techflow</pre>
+      <details class="output">
+        <summary>Saída real registrada (18/11/2026, Kubernetes v1.37.0)</summary>
+<pre class="term">namespace/techflow created
+configmap/portal-config created
+secret/portal-secret created
+deployment.apps/techflow-portal created
+service/techflow-portal created
+deployment "techflow-portal" successfully rolled out
+
+NAME                              READY   UP-TO-DATE   AVAILABLE
+deployment.apps/techflow-portal   1/1     1            1
+NAME                                        DESIRED   CURRENT   READY
+replicaset.apps/techflow-portal-5b4c6d956   1         1         1
+NAME                                  READY   STATUS    RESTARTS
+pod/techflow-portal-5b4c6d956-wmgf2   1/1     Running   0
+NAME                      TYPE       CLUSTER-IP      PORT(S)
+service/techflow-portal   NodePort   10.104.127.19   80:30080/TCP</pre>
+      </details>
+    </div>
+    <dl class="demo-facts">
+      <div class="fact"><dt>O que executamos</dt><dd>Build da imagem e <code>kubectl apply</code> dos 5 manifests.</dd></div>
+      <div class="fact"><dt>Recursos envolvidos</dt><dd>Namespace, ConfigMap, Secret, Deployment, ReplicaSet, Pod, Service.</dd></div>
+      <div class="fact"><dt>Problema resolvido</dt><dd><strong>P1 e P5</strong>: o ambiente inteiro é descrito em arquivos, não em comandos soltos em cada servidor.</dd></div>
+      <div class="fact"><dt>Resultado esperado</dt><dd>Pod <code>1/1 Running</code>. O nome do Pod carrega o hash do ReplicaSet (<code>5b4c6d956</code>). O portal abre em azul (v1.0.0).</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- ============ 20. DEMO 2: ESCALA E SERVICE ============ -->
+<section class="slide" data-title="Demonstração 2: escalabilidade e Service">
+  <p class="eyebrow"><span class="act">Ato 4</span> Demonstração 2 de 5 <span class="tag tag-real">Execução real</span></p>
+  <h2>De 1 para 3 Pods, com o Service dividindo o tráfego</h2>
+  <div class="cols c-wide-l">
+    <div class="stack">
+      <div class="term-head"><span>Terminal</span><button class="copy" type="button" data-copy="cmd-d2">copiar</button></div>
+<pre class="term" id="cmd-d2"><span class="c"># Terminal 2: acompanhar os Pods em tempo real</span>
+<span class="p">$ </span>kubectl get pods -n techflow -w
+<span class="c"># Terminal 1: escalar o Deployment</span>
+<span class="p">$ </span>kubectl scale deployment/techflow-portal --replicas=3 -n techflow
+<span class="p">$ </span>kubectl get pods -n techflow -o wide
+<span class="c"># Ver os IPs que o Service está balanceando</span>
+<span class="p">$ </span>kubectl get endpointslices -n techflow</pre>
+      <details class="output">
+        <summary>Saída real registrada: 12 requisições ao Service, de dentro do cluster</summary>
+<pre class="term">NAME                              READY   STATUS    IP
+techflow-portal-5b4c6d956-hv2p9   1/1     Running   10.244.0.5
+techflow-portal-5b4c6d956-tg77n   1/1     Running   10.244.0.4
+techflow-portal-5b4c6d956-wmgf2   1/1     Running   10.244.0.3
+
+<span class="c"># curl http://techflow-portal.techflow.svc.cluster.local/api/info (12x)</span>
+wmgf2 tg77n tg77n wmgf2 wmgf2 tg77n
+tg77n hv2p9 hv2p9 tg77n hv2p9 wmgf2
+<span class="c"># 3 Pods diferentes responderam</span></pre>
+      </details>
+    </div>
+    <dl class="demo-facts">
+      <div class="fact"><dt>O que executamos</dt><dd><code>kubectl scale --replicas=3</code> e observamos o portal no navegador.</dd></div>
+      <div class="fact"><dt>Recursos envolvidos</dt><dd>ReplicaSet (cria 2 Pods), Scheduler, Service NodePort, EndpointSlice.</dd></div>
+      <div class="fact"><dt>Problema resolvido</dt><dd><strong>P3 e P6</strong>: capacidade triplicada em segundos, sem tocar em balanceador.</dd></div>
+      <div class="fact"><dt>Resultado esperado</dt><dd>3 Pods <code>Running</code>. No portal, "Pods diferentes" passa a 3 e a linha do tempo alterna cores.</dd></div>
+      <p class="note">O portal envia <code>Connection: close</code>, então cada requisição abre uma conexão nova e o Service pode escolher outro Pod. Com <code>kubectl port-forward</code> isso não acontece: ele conecta a um único Pod.</p>
+    </dl>
+  </div>
+</section>
+
+<!-- ============ 21. DEMO 3: CONFIGMAP E SECRET ============ -->
+<section class="slide" data-title="Demonstração 3: ConfigMap e Secret">
+  <p class="eyebrow"><span class="act">Ato 4</span> Demonstração 3 de 5 <span class="tag tag-real">Execução real</span></p>
+  <h2>Mudar a configuração sem reconstruir a imagem</h2>
+  <div class="cols c-wide-l">
+    <div class="stack">
+      <div class="term-head"><span>Terminal</span><button class="copy" type="button" data-copy="cmd-d3">copiar</button></div>
+<pre class="term" id="cmd-d3"><span class="c"># Alterar a mensagem no ConfigMap</span>
+<span class="p">$ </span>kubectl patch configmap portal-config -n techflow --type merge -p '{"data":{"WELCOME_MESSAGE":"Mensagem alterada pelo ConfigMap, sem rebuild da imagem!"}}'
+<span class="c"># Variáveis de ambiente são lidas na inicialização: recriar os Pods</span>
+<span class="p">$ </span>kubectl rollout restart deployment/techflow-portal -n techflow
+<span class="p">$ </span>kubectl rollout status deployment/techflow-portal -n techflow
+<span class="c"># O Secret está só em base64</span>
+<span class="p">$ </span>kubectl get secret portal-secret -n techflow -o jsonpath='{.data.API_TOKEN}'</pre>
+      <details class="output">
+        <summary>Saída real registrada</summary>
+<pre class="term">configmap/portal-config patched
+deployment.apps/techflow-portal restarted
+deployment "techflow-portal" successfully rolled out
+<span class="c"># kubectl exec ... printenv WELCOME_MESSAGE</span>
+Mensagem alterada pelo ConfigMap, sem rebuild da imagem!
+<span class="c"># jsonpath do Secret: base64, reversível com "base64 -d"</span>
+dG9rZW4tZXhlbXBsby10ZWNoZmxvdy0wMDAx</pre>
+      </details>
+    </div>
+    <dl class="demo-facts">
+      <div class="fact"><dt>O que executamos</dt><dd>Edição do ConfigMap e reinício controlado dos Pods.</dd></div>
+      <div class="fact"><dt>Recursos envolvidos</dt><dd>ConfigMap, Secret, <code>envFrom</code>, <code>rollout restart</code>.</dd></div>
+      <div class="fact"><dt>Problema resolvido</dt><dd><strong>P5</strong>: configuração centralizada e versionável, igual em todos os Pods.</dd></div>
+      <div class="fact"><dt>Resultado esperado</dt><dd>Nova mensagem no portal, com a mesma imagem. O Secret aparece como "configurado", e o valor nunca é exibido.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- ============ 22. DEMO 4: AUTO-HEALING ============ -->
+<section class="slide" data-title="Demonstração 4: recuperação automática">
+  <p class="eyebrow"><span class="act">Ato 4</span> Demonstração 4 de 5 <span class="tag tag-real">Execução real</span></p>
+  <h2>Derrubamos um Pod. O cluster nem pergunta.</h2>
+  <div class="cols c-wide-l">
+    <div class="stack">
+      <div class="term-head"><span>Terminal</span><button class="copy" type="button" data-copy="cmd-d4">copiar</button></div>
+<pre class="term" id="cmd-d4"><span class="c"># Falha A: excluir um Pod (o ReplicaSet cria outro)</span>
+<span class="p">$ </span>kubectl delete pod &lt;nome-do-pod&gt; -n techflow
+<span class="c"># Falha B: botão "Derrubar o Pod" no portal (o kubelet reinicia o contêiner)</span>
+<span class="p">$ </span>kubectl get pods -n techflow
+<span class="p">$ </span>kubectl get events -n techflow --sort-by=.lastTimestamp</pre>
+      <details class="output" open>
+        <summary>Saída real registrada</summary>
+<pre class="term"><span class="c"># Falha A: Pod hv2p9 excluído; 4 s depois</span>
+techflow-portal-5b4c6d956-j8psd   1/1   Running   0     5s   <span class="k">← substituto</span>
+techflow-portal-5b4c6d956-tg77n   1/1   Running   0     38s
+techflow-portal-5b4c6d956-wmgf2   1/1   Running   0     50s
+<span class="c"># Falha B: POST /api/crash → {"crashed":"...-j8psd"}</span>
+techflow-portal-5b4c6d956-j8psd   1/1   Running   <span class="e">1 (6s ago)</span>
+<span class="c"># eventos</span>
+Killing           pod/...-hv2p9     Stopping container portal
+SuccessfulCreate  replicaset/...    Created pod: ...-j8psd
+Unhealthy         pod/...-j8psd     Readiness probe failed (inicializando)</pre>
+      </details>
+    </div>
+    <dl class="demo-facts">
+      <div class="fact"><dt>O que executamos</dt><dd>Exclusão de um Pod e encerramento forçado do processo de outro.</dd></div>
+      <div class="fact"><dt>Recursos envolvidos</dt><dd>ReplicaSet controller, kubelet, <code>restartPolicy</code>, readiness/liveness probes.</dd></div>
+      <div class="fact"><dt>Problema resolvido</dt><dd><strong>P2 e P6</strong>: a falha das 3 h da manhã é corrigida em segundos, sem plantão.</dd></div>
+      <div class="fact"><dt>Resultado esperado</dt><dd>A contagem volta a 3 Pods, e RESTARTS aumenta para 1. No portal, os outros Pods continuam respondendo.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- ============ 23. DEMO 5: UPDATE E ROLLBACK ============ -->
+<section class="slide" data-title="Demonstração 5: atualização e rollback">
+  <p class="eyebrow"><span class="act">Ato 4</span> Demonstração 5 de 5 <span class="tag tag-real">Execução real</span></p>
+  <h2>Rolling update, versão com defeito e rollback</h2>
+  <div class="cols c2">
+    <div class="stack">
+      <div class="term-head"><span>Terminal</span><button class="copy" type="button" data-copy="cmd-d5">copiar</button></div>
+<pre class="term" id="cmd-d5" style="font-size:12.5px"><span class="c"># v1 → v2 (verde), Pod a Pod</span>
+<span class="p">$ </span>kubectl set image deployment/techflow-portal portal=techflow-portal:2.0.0 -n techflow
+<span class="p">$ </span>kubectl annotate deployment/techflow-portal -n techflow kubernetes.io/change-cause="v2.0.0 - nova interface verde" --overwrite
+<span class="p">$ </span>kubectl rollout status deployment/techflow-portal -n techflow
+<span class="c"># v2 → v3 com defeito: readiness falha</span>
+<span class="p">$ </span>kubectl set image deployment/techflow-portal portal=techflow-portal:3.0.0-bug -n techflow
+<span class="p">$ </span>kubectl get pods -n techflow
+<span class="c"># Voltar</span>
+<span class="p">$ </span>kubectl rollout history deployment/techflow-portal -n techflow
+<span class="p">$ </span>kubectl rollout undo deployment/techflow-portal -n techflow</pre>
+      <details class="output">
+        <summary>Saída real registrada</summary>
+<pre class="term"><span class="c"># 200 requisições durante o update v1 → v2</span>
+     56 "version":"1.0.0"
+    144 "version":"2.0.0"      <span class="k">← 0 falhas</span>
+<span class="c"># v3: rollout travado; os Pods v2 continuam atendendo</span>
+error: deployment "techflow-portal" exceeded its progress deadline
+...-567fcf66f5-m4w4v   1/1   Running   <span class="c">(v2)</span>
+...-567fcf66f5-wsct2   1/1   Running   <span class="c">(v2)</span>
+...-567fcf66f5-zlwfk   1/1   Running   <span class="c">(v2)</span>
+...-b57c46c99-vcx8f    <span class="e">0/1</span>   Running   <span class="c">(v3, sem tráfego)</span>
+REVISION  CHANGE-CAUSE
+1         v1.0.0 - implantacao inicial
+2         v2.0.0 - nova interface verde
+3         v3.0.0-bug - versao com defeito
+deployment.apps/techflow-portal rolled back</pre>
+      </details>
+      <p class="note">Problemas resolvidos: <strong>P4 e P6</strong>. Configuração usada: <code>maxSurge: 1</code>, <code>maxUnavailable: 0</code> e <code>progressDeadlineSeconds: 60</code>.</p>
+    </div>
+    <div class="sim" data-sim="cluster" data-replicas="3" data-click-kill="false" style="flex:1">
+      <div class="sim-head"><h3>Como o rollout acontece</h3><span class="tag tag-sim">Simulação visual</span></div>
+      <p class="note" data-status></p>
+      <div class="cluster"><span class="cluster-label">Pods</span></div>
+      <div class="row">
+        <button class="btn ok" type="button" data-act="v2">Atualizar p/ v2</button>
+        <button class="btn warn" type="button" data-act="v3">Atualizar p/ v3-bug</button>
+        <button class="btn ghost" type="button" data-act="undo">rollout undo</button>
+        <button class="btn ghost" type="button" data-act="reset">Reiniciar</button>
+      </div>
+      <div class="sim-log" aria-live="polite" style="height:120px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 24. SEGURANÇA ============ -->
+<section class="slide" data-title="Segurança e boas práticas">
+  <p class="eyebrow"><span class="act">Ato 4</span> Segurança</p>
+  <h2>Segurança em camadas: o que aplicamos e o que a produção exige</h2>
+  <div class="cols c2">
+    <div class="stack">
+      <h3 style="color:var(--real)">Já aplicado no laboratório</h3>
+      <div class="panel tight"><p><strong>Pod Security "restricted"</strong> no namespace: o cluster recusa Pods como root.</p></div>
+      <div class="panel tight"><p><strong>Contêiner endurecido:</strong> usuário 1000, <code>readOnlyRootFilesystem</code>, <code>drop: ALL</code>, seccomp <code>RuntimeDefault</code>.</p></div>
+      <div class="panel tight"><p><strong>Menor privilégio:</strong> <code>automountServiceAccountToken: false</code>, porque o app não fala com a API.</p></div>
+      <div class="panel tight"><p><strong>Limites de recursos:</strong> um Pod não consegue esgotar o nó.</p></div>
+      <div class="panel tight"><p><strong>Secret fora da tela:</strong> a aplicação exibe só uma impressão digital, nunca o valor.</p></div>
+    </div>
+    <div class="stack">
+      <h3 style="color:var(--cobalt)">Necessário em produção na TechFlow</h3>
+      <div class="panel tight"><p><strong>Secrets:</strong> criptografia em repouso (KMS), cofre externo, nada de segredo no Git.</p></div>
+      <div class="panel tight"><p><strong>RBAC:</strong> a pipeline só pode atualizar Deployments do seu namespace; ninguém usa <code>cluster-admin</code>.</p></div>
+      <div class="panel tight"><p><strong>Imagens:</strong> scan com Trivy na pipeline, tags fixas, assinatura (cosign).</p></div>
+      <div class="panel tight"><p><strong>Network Policies:</strong> negar tudo por padrão e liberar apenas o necessário.</p></div>
+      <div class="panel tight"><p><strong>Atualizações:</strong> cada versão tem cerca de 14 meses de suporte. Componentes sem manutenção, como o Ingress NGINX, viram risco.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 25. RESULTADOS ============ -->
+<section class="slide" data-title="Resultados e benefícios">
+  <p class="eyebrow"><span class="act">Ato 4</span> Resultados</p>
+  <h2>O que foi comprovado e o que se espera para a empresa</h2>
+  <div class="cols c2">
+    <div class="stack">
+      <div class="row"><h3>Comprovado no laboratório</h3><span class="tag tag-real">medido</span></div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Teste</th><th>Resultado observado</th></tr></thead>
+        <tbody>
+          <tr><td>Escala 1 → 3</td><td>3 Pods prontos; o Service distribuiu 12 requisições entre os 3</td></tr>
+          <tr><td>Pod excluído</td><td>Substituto <code>Running</code> em cerca de 5 s</td></tr>
+          <tr><td>Processo encerrado</td><td>Contêiner reiniciado automaticamente (RESTARTS = 1)</td></tr>
+          <tr><td>Update v1 → v2</td><td>200 requisições, <strong>0 falhas</strong></td></tr>
+          <tr><td>Versão defeituosa</td><td>Contida pela readiness; rollback restaurou a v2</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">Ambiente: um nó Minikube em notebook, com carga leve. Os números mostram o comportamento do mecanismo; não são medições de produção.</p>
+    </div>
+    <div class="stack">
+      <div class="row"><h3>Esperado para a TechFlow</h3><span class="tag tag-fict">meta, a medir</span></div>
+      <div class="panel tight"><p><strong>Frequência de deploy:</strong> de noturna e mensal para diária, em horário comercial.</p></div>
+      <div class="panel tight"><p><strong>Tempo de recuperação (MTTR):</strong> de horas, com plantão, para segundos ou minutos.</p></div>
+      <div class="panel tight"><p><strong>Capacidade no fechamento:</strong> ajustada pelo HPA, sem intervenção manual.</p></div>
+      <div class="panel tight"><p><strong>Ambientes:</strong> mesma imagem e mesmos YAMLs em dev, homologação e produção.</p></div>
+      <div class="panel tight" style="background:var(--amber-soft);border-color:transparent"><p style="color:var(--ink)"><strong>Custos e riscos:</strong> curva de aprendizado, capacitação da equipe, cluster gerenciado e observabilidade. A mudança cultural é o maior desafio, segundo a CNCF (2026).</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 26. INTEGRAÇÃO ============ -->
+<section class="slide" data-title="Relação com a disciplina de Integração">
+  <p class="eyebrow"><span class="act">Ato 4</span> Integração</p>
+  <h2>Kubernetes como plataforma de integração</h2>
+  <div class="diagram-wrap" style="flex:none">
+  <svg class="diagram" viewBox="0 0 1150 130" role="img" aria-label="Fluxo CI/CD: código no Git, CI testa e constrói a imagem, registry, CD aplica no cluster, observabilidade dá feedback">
+    <defs><marker id="arrow5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4a566c"/></marker></defs>
+    <g font-size="15">
+      <rect class="dg-box" x="0" y="20" width="160" height="66" rx="10"/><text x="80" y="50" text-anchor="middle" font-weight="600">Git</text><text x="80" y="70" text-anchor="middle" class="dg-label">código + YAML</text>
+      <line x1="160" y1="53" x2="200" y2="53" stroke="#4a566c" stroke-width="1.6" marker-end="url(#arrow5)"/>
+      <rect class="dg-cp" x="205" y="20" width="200" height="66" rx="10"/><text x="305" y="50" text-anchor="middle" font-weight="600">CI</text><text x="305" y="70" text-anchor="middle" class="dg-label">testes · docker build · scan</text>
+      <line x1="405" y1="53" x2="445" y2="53" stroke="#4a566c" stroke-width="1.6" marker-end="url(#arrow5)"/>
+      <rect class="dg-box" x="450" y="20" width="160" height="66" rx="10"/><text x="530" y="50" text-anchor="middle" font-weight="600">Registry</text><text x="530" y="70" text-anchor="middle" class="dg-label mono">portal:2.0.0</text>
+      <line x1="610" y1="53" x2="650" y2="53" stroke="#4a566c" stroke-width="1.6" marker-end="url(#arrow5)"/>
+      <rect class="dg-cp" x="655" y="20" width="220" height="66" rx="10"/><text x="765" y="50" text-anchor="middle" font-weight="600">CD / GitOps</text><text x="765" y="70" text-anchor="middle" class="dg-label">kubectl apply · Argo CD</text>
+      <line x1="875" y1="53" x2="915" y2="53" stroke="#4a566c" stroke-width="1.6" marker-end="url(#arrow5)"/>
+      <rect class="dg-box" x="920" y="20" width="225" height="66" rx="10"/><text x="1032" y="50" text-anchor="middle" font-weight="600">Cluster + observabilidade</text><text x="1032" y="70" text-anchor="middle" class="dg-label">rolling · métricas · feedback</text>
+      <path d="M1032 86 C 1032 122, 80 122, 80 90" stroke="#0b7f61" stroke-width="1.6" fill="none" stroke-dasharray="5 4" marker-end="url(#arrow5)"/>
+    </g>
+  </svg>
+  </div>
+  <div class="cols c3" style="align-content:start">
+    <div class="panel tight"><h3>Serviço ↔ serviço</h3><p>Service e DNS interno (<code>techflow-portal.techflow.svc</code>) permitem descoberta sem IP fixo.</p></div>
+    <div class="panel tight"><h3>Aplicação ↔ infraestrutura</h3><p>O YAML é o contrato entre o que o software precisa e o que o cluster entrega.</p></div>
+    <div class="panel tight"><h3>Configuração ↔ código</h3><p>ConfigMap e Secret integram o mesmo artefato a ambientes diferentes.</p></div>
+    <div class="panel tight"><h3>Automação</h3><p>Controladores substituem scripts e intervenções manuais.</p></div>
+    <div class="panel tight"><h3>CI/CD</h3><p>A pipeline só gera a imagem e atualiza o YAML. O cluster cuida do resto.</p></div>
+    <div class="panel tight"><h3>Dev ↔ Ops (DevOps)</h3><p>As duas equipes trabalham sobre os mesmos arquivos versionados.</p></div>
+  </div>
+</section>
+
+<!-- ============ 27. CONSIDERAÇÕES FINAIS ============ -->
+<section class="slide" data-title="Considerações finais">
+  <p class="eyebrow">Conclusão</p>
+  <h2>O que a TechFlow ganha e o que precisa respeitar</h2>
+  <div class="cols c2" style="align-content:start">
+    <div class="stack">
+      <div class="panel"><h3>1. Um princípio explica tudo</h3><p>Estado desejado + reconciliação contínua. Escala, auto-healing e rollout são consequências desse laço.</p></div>
+      <div class="panel"><h3>2. Os seis problemas têm resposta nativa</h3><p>Deployment, ReplicaSet, Service, probes, ConfigMap e Secret. Demonstramos cada um em um cluster real.</p></div>
+      <div class="panel"><h3>3. Não é gratuito</h3><p>Exige capacitação, mudança cultural, observabilidade e atualizações frequentes. Para sistemas pequenos e estáveis, pode ser exagero.</p></div>
+    </div>
+    <div class="stack">
+      <div class="panel"><h3>Próximos passos para a empresa</h3>
+        <ul class="clean"><li>Pipeline CI/CD com build, scan e deploy automático.</li><li>Cluster gerenciado multi-zona e HPA.</li><li>Gateway API no lugar do Ingress NGINX.</li><li>GitOps com Argo CD.</li></ul>
+      </div>
+      <div class="panel" style="background:var(--ink);border-color:var(--ink)">
+        <p style="color:#fff;font-size:20px;font-family:var(--font-display);font-weight:700">Docker empacota. Kubernetes garante que o pacote continue funcionando.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 28. REFERÊNCIAS ============ -->
+<section class="slide" data-title="Referências">
+  <p class="eyebrow">Referências</p>
+  <h2>Referências</h2>
+  <div class="cols c2" style="font-size:14px;line-height:1.5;align-content:start;gap:8px 32px">
+    <p>KUBERNETES. <strong>Documentação oficial</strong> (Overview, Components, Workloads, Services, Configuration, Security). <a href="https://kubernetes.io/docs/" target="_blank" rel="noopener">kubernetes.io/docs</a></p>
+    <p>KUBERNETES. <strong>Kubernetes v1.37: Garhwal</strong>. 26 ago. 2026. <a href="https://kubernetes.io/blog/2026/08/26/kubernetes-v1-37-release/" target="_blank" rel="noopener">kubernetes.io/blog</a></p>
+    <p>KUBERNETES. <strong>Ingress NGINX Retirement: What You Need to Know</strong>. 11 nov. 2025. <a href="https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/" target="_blank" rel="noopener">kubernetes.io/blog</a></p>
+    <p>KUBERNETES. <strong>Pod Security Standards</strong> e <strong>Using RBAC Authorization</strong>. <a href="https://kubernetes.io/docs/concepts/security/" target="_blank" rel="noopener">kubernetes.io/docs/concepts/security</a></p>
+    <p>CNCF. <strong>Production Use Hits 82% in 2025 CNCF Annual Cloud Native Survey</strong>. 20 jan. 2026. <a href="https://www.cncf.io/reports/the-cncf-annual-cloud-native-survey/" target="_blank" rel="noopener">cncf.io/reports</a></p>
+    <p>CNCF. <strong>Kubernetes Is First CNCF Project To Graduate</strong>. 6 mar. 2018. <a href="https://www.cncf.io/announcements/2018/03/06/kubernetes-first-cncf-project-graduate/" target="_blank" rel="noopener">cncf.io</a></p>
+    <p>VERMA, A. et al. Large-scale cluster management at Google with Borg. <strong>EuroSys</strong>, 2015.</p>
+    <p>BURNS, B. et al. Borg, Omega, and Kubernetes. <strong>ACM Queue</strong>, v. 14, n. 1, 2016.</p>
+    <p>BURNS, B.; BEDA, J.; HIGHTOWER, K.; EVENSON, L. <strong>Kubernetes: Up and Running</strong>. 3. ed. O'Reilly, 2022.</p>
+    <p>MINIKUBE. <strong>minikube start</strong>. <a href="https://minikube.sigs.k8s.io/docs/start/" target="_blank" rel="noopener">minikube.sigs.k8s.io</a></p>
+    <p>GATEWAY API. <strong>Kubernetes Gateway API</strong>. <a href="https://gateway-api.sigs.k8s.io/" target="_blank" rel="noopener">gateway-api.sigs.k8s.io</a></p>
+    <p>FORSGREN, N.; HUMBLE, J.; KIM, G. <strong>Accelerate</strong>. IT Revolution, 2018 (métricas DORA).</p>
+  </div>
+  <p class="note" style="margin-top:auto">A TechFlow Solutions e seus dados são fictícios. As saídas de terminal mostradas foram obtidas em 18/11/2026, em Minikube v1.39.0 com Kubernetes v1.37.0. Lista completa de referências: <code>docs/00-PESQUISA.md</code>.</p>
+</section>
+
+</div>
+</main>
+
+<nav class="hud" aria-label="Navegação dos slides">
+  <button type="button" id="btn-prev" aria-label="Slide anterior">←</button>
+  <span class="count" aria-live="polite">1 / 28</span>
+  <button type="button" id="btn-next" aria-label="Próximo slide">→</button>
+  <span class="title"></span>
+  <button type="button" id="btn-overview" aria-label="Visão geral dos slides">O · slides</button>
+  <button type="button" id="btn-full" aria-label="Tela cheia">F · tela cheia</button>
+</nav>
+
+<div class="overview" id="overview" hidden>
+  <ol></ol>
+</div>
+
+<script src="js/deck.js"></script>
+<script src="js/sims.js"></script>
+</body>
+</html>

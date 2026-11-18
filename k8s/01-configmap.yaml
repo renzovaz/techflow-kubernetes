@@ -1,0 +1,14 @@
+# ConfigMap: configuração NÃO sensível, separada da imagem.
+# A mesma imagem pode rodar em dev, homologação e produção com ConfigMaps diferentes.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: portal-config
+  namespace: techflow
+  labels:
+    app.kubernetes.io/name: techflow-portal
+data:
+  COMPANY_NAME: "TechFlow Solutions"
+  APP_ENVIRONMENT: "producao"
+  WELCOME_MESSAGE: "Bem-vindo ao TechFlow Portal, agora orquestrado pelo Kubernetes!"
+  LOG_LEVEL: "info"
