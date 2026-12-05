@@ -19,6 +19,7 @@ OUT = DOCS / "pdf"
 CHROME = sys.argv[1] if len(sys.argv) > 1 else "chromium"
 
 FILES = [
+    "ENTREGA.md",
     "02-ROTEIRO.md",
     "03-GLOSSARIO.md",
     "04-GUIA-DEMONSTRACAO.md",
@@ -86,7 +87,7 @@ def main() -> None:
             src = DOCS / name
             html_file = pathlib.Path(tmp) / (src.stem + ".html")
             html_file.write_text(convert(src), encoding="utf-8")
-            pdf = OUT / (src.stem + ".pdf")
+            pdf = OUT / (("00-" if src.stem == "ENTREGA" else "") + src.stem + ".pdf")
             subprocess.run([
                 CHROME, "--headless=new", "--no-sandbox", "--disable-gpu",
                 "--no-pdf-header-footer", f"--print-to-pdf={pdf}", html_file.as_uri(),
