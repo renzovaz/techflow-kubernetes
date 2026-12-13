@@ -44,7 +44,9 @@ code, pre, .mono { font-family: var(--font-mono); }
 
 /* ---------- Palco ---------- */
 .stage { position: fixed; inset: 0; display: grid; place-items: center; }
-.deck { position: relative; width: 1280px; height: 720px; transform-origin: center center; }
+/* Centralizado por posição absoluta: em telas com menos de 1280 px (ex.: projetor 1024×768),
+   o grid alargava a coluna e deslocava o palco para a direita antes da escala. */
+.deck { position: absolute; left: 50%; top: 50%; margin: -360px 0 0 -640px; width: 1280px; height: 720px; transform-origin: center center; }
 .slide {
   position: absolute; inset: 0;
   background-color: var(--paper);
@@ -149,6 +151,8 @@ ul.clean li::before { content: ""; position: absolute; left: 0; top: .62em; widt
 details.output { margin-top: 2px; }
 details.output summary { cursor: pointer; font-size: 14px; color: var(--real); font-weight: 600; }
 details.output .term { margin-top: 8px; max-height: 230px; font-size: 12.5px; }
+/* Comandos das demos: linhas longas quebram em vez de serem cortadas na borda (a cópia não muda). */
+pre.term[id^="cmd-"] { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Demonstração: cartões de leitura */
 .demo-facts { display: grid; gap: 10px; }
@@ -255,7 +259,7 @@ svg.diagram { width: 100%; height: 100%; display: block; }
   opacity: 0; transition: opacity .25s;
   background: linear-gradient(transparent, rgba(243, 245, 249, .96) 40%);
 }
-.hud:hover, .hud:focus-within, body.show-hud .hud { opacity: 1; }
+.hud:hover, .hud:has(:focus-visible), body.show-hud .hud { opacity: 1; }
 .hud button {
   font: 600 13px var(--font-mono); border: 1px solid var(--line); background: var(--panel); color: var(--ink);
   border-radius: 7px; padding: 6px 11px; cursor: pointer;
@@ -278,7 +282,7 @@ svg.diagram { width: 100%; height: 100%; display: block; }
 @media (max-width: 820px), (max-height: 430px) {
   body { overflow: auto; font-size: 16px; }
   .stage { position: static; display: block; padding-block: 12px 70px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-  .deck { width: auto; height: auto; transform: none !important; }
+  .deck { position: relative; left: auto; top: auto; margin: 0; width: auto; height: auto; transform: none !important; }
   .slide { position: relative; inset: auto; padding: 26px 18px 30px; display: none; opacity: 1; visibility: visible; transform: none; min-height: 70vh; }
   .slide.is-active { display: flex; }
   .cols, .c2, .c3, .c4, .c-wide-l, .c-wide-r, .versus, .loop { grid-template-columns: 1fr; }

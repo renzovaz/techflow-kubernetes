@@ -46,7 +46,7 @@ As falas são uma sugestão em linguagem natural. Não leia; use como apoio.
 > **[Clicar em "Simular kubectl apply"]** "Vamos seguir o caminho de um deploy. Um: o kubectl envia o YAML ao API Server, que grava no etcd. Dois: o Controller Manager percebe e cria os Pods. Três: o Scheduler escolhe em qual nó cada Pod vai rodar. Quatro: o kubelet daquele nó manda o runtime iniciar o contêiner. Cinco: o kubelet devolve o status, e o kube-proxy passa a encaminhar o tráfego." *(É possível clicar em qualquer componente para ver a descrição.)*
 
 ### 10. Control Plane
-> "Detalhando o cérebro: o API Server é a única porta de entrada; tudo passa por ele, inclusive a autorização. O etcd é o banco onde fica todo o estado do cluster. O Scheduler só decide onde o Pod vai rodar; ele não inicia nada. E o Controller Manager roda os controladores, cada um responsável por corrigir uma diferença. A regra de ouro: nenhum componente fala direto com outro. Todos falam com o API Server. Isso torna o sistema muito resiliente."
+> "Detalhando o cérebro: o API Server é a única porta de entrada; tudo passa por ele, inclusive a autorização. O etcd é o banco onde fica todo o estado do cluster. O Scheduler só decide onde o Pod vai rodar; ele não inicia nada. E o Controller Manager roda os controladores, cada um responsável por corrigir uma diferença. A regra de ouro: os componentes não se coordenam entre si. Todos leem e escrevem no API Server, que é o único a acessar o etcd. Isso torna o sistema muito resiliente."
 
 ### 11. Worker Nodes, Pods e Containers
 > "Nos nós, o kubelet é o agente que cria contêineres e verifica a saúde deles; o kube-proxy cuida da rede dos Services; e o containerd executa de fato. O Pod é a menor unidade do Kubernetes: um ou mais contêineres com o mesmo IP. Este diagrama é o Pod real do nosso projeto: imagem `techflow-portal`, porta 8080, usuário sem privilégio, limites de CPU e memória e duas probes. E o ponto mais importante: Pods são descartáveis. Quando falham, não são consertados; são substituídos."
@@ -54,7 +54,7 @@ As falas são uma sugestão em linguagem natural. Não leia; use como apoio.
 ### 12. Deployments e ReplicaSets
 > "Então quem recria os Pods? O Deployment descreve a aplicação e guarda o histórico das versões. Ele cria um ReplicaSet, cujo trabalho é manter sempre N Pods."
 >
-> **[Clicar em "+ réplica" algumas vezes]** "Na simulação, ao aumentar as réplicas, o ReplicaSet percebe a diferença e cria Pods. Ao diminuir, ele remove. Isso responde aos problemas P1, P2 e P3."
+> **[Clicar em "+ réplica" algumas vezes]** "Na simulação, ao aumentar as réplicas, o ReplicaSet percebe a diferença e cria Pods. Ao diminuir, ele remove. O Deployment responde aos problemas P1 e P4, e o ReplicaSet, aos problemas P2 e P3."
 
 ### 13. Services e Ingress
 > "Se os Pods mudam de nome e IP o tempo todo, como o usuário acessa? Pelo Service: um endereço fixo que distribui as requisições entre os Pods prontos. No laboratório usamos o tipo NodePort, na porta 30080."

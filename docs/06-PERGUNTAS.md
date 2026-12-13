@@ -55,7 +55,7 @@ As perguntas estão organizadas por tema. As respostas trazem primeiro uma frase
 > Ao excluir, o **Pod** deixa de existir, e o ReplicaSet cria outro, com outro nome. Ao derrubar, morre o **processo do contêiner**; o Pod continua, e o kubelet reinicia o contêiner dentro dele (RESTARTS +1). Se o contêiner cair repetidamente, o Kubernetes aplica espera exponencial entre reinícios (`CrashLoopBackOff`).
 
 **14. Como vocês garantem que não houve indisponibilidade no update?**
-> Três fatores: `maxUnavailable: 0` (nunca remove um Pod antigo antes de o novo estar pronto), a readinessProbe (o Pod novo só recebe tráfego quando responde em `/readyz`) e o tratamento de `SIGTERM` (o Pod antigo encerra de forma limpa). No teste, fizemos 200 requisições durante o update, com 0 falhas. É uma medição de laboratório, com carga leve e um nó.
+> Três fatores: `maxUnavailable: 0` (nunca remove um Pod antigo antes de o novo estar pronto), a readinessProbe (o Pod novo só recebe tráfego quando responde em `/readyz`) e o tratamento de `SIGTERM` (o Pod antigo encerra de forma limpa). No teste, fizemos 200 requisições durante o update, com 0 falhas (na revalidação, 389 requisições, também com 0 falhas). É uma medição de laboratório, com carga leve e um nó, e não uma garantia: em produção, costuma-se acrescentar um `preStop` com alguns segundos de espera, para o Pod sair do balanceamento antes de parar de aceitar conexões.
 
 **15. Por que a versão 3 não derrubou o sistema?**
 > O Pod v3 ficou `0/1`, porque a readiness falhava. Com `maxUnavailable: 0`, o Kubernetes não remove nenhum Pod v2 enquanto o novo não estiver pronto. Após `progressDeadlineSeconds: 60`, o rollout foi marcado como falho. O rollback descartou o Pod v3.

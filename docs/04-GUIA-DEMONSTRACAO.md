@@ -1,9 +1,11 @@
 # Guia da demonstração ao vivo
 
 Este é o passo a passo para executar a demonstração prática durante a apresentação (slides 19 a 23).
-Todos os comandos abaixo foram executados e validados em 18/11/2026, com Minikube v1.39.0, Kubernetes v1.37.0 e Docker 29.
+Todos os comandos abaixo foram executados e validados em 18/11/2026 e de novo, na sequência completa, em 13/12/2026, com Minikube v1.39.0, Kubernetes v1.37.0 e Docker 29.
 
-> Sempre execute os comandos a partir da pasta `techflow-k8s/`. No Windows, use PowerShell. Os comandos `kubectl` são idênticos.
+> Sempre execute os comandos a partir da pasta `techflow-k8s/`. No Windows, use PowerShell. Os comandos `kubectl` são os mesmos, com três exceções indicadas abaixo: o `patch` com JSON (Demo 3), o `tail` e o `base64 -d`.
+
+> **Digite os comandos um a um.** O botão "copiar" dos slides copia o bloco inteiro. Colado de uma vez, ele executaria tudo em sequência, inclusive `minikube service` e `-w`, que não terminam, e a v2, a v3 e o rollback seguidos na Demo 5.
 
 ---
 
@@ -110,15 +112,15 @@ kubectl rollout status deployment/techflow-portal -n techflow
 kubectl get secret portal-secret -n techflow -o jsonpath='{.data.API_TOKEN}'
 ```
 
-No PowerShell, o `patch` fica mais simples assim:
+**No Windows (PowerShell), não use o `patch` com JSON:** as aspas mudam de comportamento entre o PowerShell 5.1 e o 7. O caminho seguro é editar a linha `WELCOME_MESSAGE` em `k8s/01-configmap.yaml` e executar:
 
 ```powershell
-kubectl patch configmap portal-config -n techflow --type merge -p '{\"data\":{\"WELCOME_MESSAGE\":\"Mensagem alterada pelo ConfigMap!\"}}'
+kubectl apply -f k8s/01-configmap.yaml
 ```
 
-Outra opção é editar o arquivo `k8s/01-configmap.yaml` e executar `kubectl apply -f k8s/01-configmap.yaml`.
+No comando 4, o `base64 -d` não existe no PowerShell. Para decodificar, use `[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('COLE-O-TEXTO'))`.
 
-**Resultado esperado:** a nova mensagem aparece no portal, com a mesma imagem. O card "Segredos" mostra **configurado**, mas o valor nunca é exibido.
+**Resultado esperado:** em poucos segundos, a nova mensagem aparece no portal, com a mesma imagem. Logo após o `rollout status`, uma ou outra resposta ainda pode vir de um Pod antigo, que está sendo encerrado. O card "Segredos" mostra **configurado**, mas o valor nunca é exibido.
 **Ponto de discussão:** o comando 4 mostra uma string em base64, que qualquer pessoa reverte com `base64 -d`. Por isso, em produção, são necessários RBAC e criptografia em repouso.
 
 > **Não aplique o `k8s/01-configmap.yaml` original depois** se quiser manter a mensagem alterada até o fim da aula.
@@ -146,7 +148,7 @@ No Terminal 2, aparece `Terminating` e, quase ao mesmo tempo, um Pod novo `Conta
 
 ```bash
 kubectl get pods -n techflow          # RESTARTS = 1 no Pod derrubado
-kubectl get events -n techflow --sort-by=.lastTimestamp | tail -8
+kubectl get events -n techflow --sort-by=.lastTimestamp | tail -8   # PowerShell: | Select-Object -Last 8
 ```
 
 **Explique a diferença:**
@@ -180,6 +182,7 @@ kubectl rollout status deployment/techflow-portal -n techflow
 kubectl set image deployment/techflow-portal portal=techflow-portal:3.0.0-bug -n techflow
 kubectl annotate deployment/techflow-portal -n techflow kubernetes.io/change-cause="v3.0.0-bug - versao com defeito" --overwrite
 kubectl get pods -n techflow
+kubectl rollout status deployment/techflow-portal -n techflow   # aguarda ~60 s e falha
 ```
 
 **Aponte:** surge um Pod novo `0/1 Running` que nunca fica pronto, porque a readiness falha. Os 3 Pods v2 continuam atendendo e o portal **segue verde**. Após 60 s, `kubectl rollout status` informa `exceeded its progress deadline`.
@@ -192,7 +195,7 @@ kubectl rollout undo deployment/techflow-portal -n techflow
 kubectl get pods -n techflow
 ```
 
-**Resultado esperado:** o Pod defeituoso é removido, e o histórico ganha uma nova revisão (a v2 volta como revisão 4).
+**Resultado esperado:** o Pod defeituoso é removido, e a v2 volta como uma **nova revisão**. Seguindo este guia, o histórico fica `1` v1, `2` v1 (criada pelo `rollout restart` da Demo 3), `3` v2 e `4` v3. Depois do undo, a v2 reaparece como revisão `5`, e a `3` some da lista. A saída registrada no slide 23 veio de uma execução sem a Demo 3 e por isso mostra só 1, 2 e 3. Validado em 13/12/2026.
 O aviso `previously managed with 'kubectl apply'` é normal. Explique que, em um fluxo GitOps, o rollback seria feito revertendo o commit do YAML.
 
 ---

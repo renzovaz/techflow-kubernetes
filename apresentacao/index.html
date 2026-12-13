@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TechFlow no Kubernetes</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232251d1'/%3E%3Cpath d='M16 6l8.7 5v10L16 26l-8.7-5V11z' fill='none' stroke='white' stroke-width='2.4'/%3E%3C/svg%3E">
 <meta name="description" content="Kubernetes: Fundamentos de Orquestração de Contêineres — estudo de caso da TechFlow Solutions (empresa fictícia).">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -233,7 +234,7 @@
     </tbody>
   </table>
   </div>
-  <p class="note">Desde a v1.24 (2022), o Kubernetes não usa o Docker como runtime, e sim o containerd ou o CRI-O. Imagens construídas com Docker continuam funcionando, porque seguem o padrão OCI.</p>
+  <p class="note">Desde a v1.24 (2022), com a remoção do dockershim, o Kubernetes não usa mais o Docker Engine como runtime, e sim o containerd ou o CRI-O (via CRI). Imagens construídas com Docker continuam funcionando, porque seguem o padrão OCI.</p>
 </section>
 
 <!-- ============ 9. ARQUITETURA GERAL ============ -->
@@ -309,7 +310,7 @@
     <div class="panel"><p class="eyebrow">kube-controller-manager</p><h3>Os supervisores</h3><p>Controladores de Deployment, ReplicaSet, Node, Job... Cada um corrige uma diferença específica. <strong>Resolve P1 e P2.</strong></p></div>
   </div>
   <div class="panel" style="background:var(--cobalt-soft);border-color:transparent">
-    <p style="color:var(--ink)"><strong>Regra de ouro:</strong> nenhum componente fala diretamente com outro. Todos leem e escrevem no API Server e recebem notificações de mudança (<em>watch</em>). Se um componente reinicia, ele simplesmente retoma a reconciliação a partir do estado salvo no etcd.</p>
+    <p style="color:var(--ink)"><strong>Regra de ouro:</strong> os componentes não se coordenam entre si. Todos leem e escrevem no API Server (o único que acessa o etcd) e recebem notificações de mudança (<em>watch</em>). Se um componente reinicia, ele simplesmente retoma a reconciliação a partir do estado salvo no etcd.</p>
   </div>
 </section>
 
@@ -355,7 +356,7 @@
   <div class="cols c-wide-r">
     <div class="stack">
       <div class="panel"><p class="eyebrow">Deployment</p><p>Descreve a aplicação: imagem, réplicas, estratégia de atualização. Guarda o histórico de versões para <strong>rollback</strong>. Resolve <strong>P1 e P4</strong>.</p></div>
-      <div class="panel"><p class="eyebrow">ReplicaSet</p><p>Criado pelo Deployment, um por versão. Garante que existam sempre <strong>N Pods</strong> idênticos. Resolve <strong>P2 e P3</strong>.</p></div>
+      <div class="panel"><p class="eyebrow">ReplicaSet</p><p>Criado pelo Deployment, um para cada versão do template de Pod. Garante que existam sempre <strong>N Pods</strong> idênticos. Resolve <strong>P2 e P3</strong>.</p></div>
       <div class="term-head"><span>03-deployment.yaml (trecho)</span></div>
 <pre class="term"><span class="k">kind</span>: Deployment
 <span class="k">spec</span>:
@@ -470,7 +471,7 @@
           <tr><td>App travado</td><td>livenessProbe → mata e reinicia</td></tr>
           <tr><td>App não pronto</td><td>readinessProbe → sai do Service</td></tr>
           <tr><td>Pod excluído</td><td>ReplicaSet → cria substituto</td></tr>
-          <tr><td>Nó inteiro cai</td><td>Node controller → Pods recriados em outro nó</td></tr>
+          <tr><td>Nó inteiro cai</td><td>Node controller marca o nó como NotReady e remove os Pods (~5 min) → ReplicaSet os recria em outro nó</td></tr>
         </tbody>
       </table></div>
       <div class="cols c2" style="flex:none">
@@ -708,12 +709,13 @@ dG9rZW4tZXhlbXBsby10ZWNoZmxvdy0wMDAx</pre>
       <div class="term-head"><span>Terminal</span><button class="copy" type="button" data-copy="cmd-d4">copiar</button></div>
 <pre class="term" id="cmd-d4"><span class="c"># Falha A: excluir um Pod (o ReplicaSet cria outro)</span>
 <span class="p">$ </span>kubectl delete pod &lt;nome-do-pod&gt; -n techflow
-<span class="c"># Falha B: botão "Derrubar o Pod" no portal (o kubelet reinicia o contêiner)</span>
+<span class="c"># Falha B: botão "Derrubar o Pod que responder" no portal (o kubelet reinicia o contêiner)</span>
 <span class="p">$ </span>kubectl get pods -n techflow
 <span class="p">$ </span>kubectl get events -n techflow --sort-by=.lastTimestamp</pre>
       <details class="output" open>
         <summary>Saída real registrada</summary>
-<pre class="term"><span class="c"># Falha A: Pod hv2p9 excluído; 4 s depois</span>
+<pre class="term"><span class="c"># registro sem a Demo 3 (ao vivo, o hash muda)</span>
+<span class="c"># Falha A: Pod hv2p9 excluído; 4 s depois</span>
 techflow-portal-5b4c6d956-j8psd   1/1   Running   0     5s   <span class="k">← substituto</span>
 techflow-portal-5b4c6d956-tg77n   1/1   Running   0     38s
 techflow-portal-5b4c6d956-wmgf2   1/1   Running   0     50s
@@ -738,22 +740,24 @@ Unhealthy         pod/...-j8psd     Readiness probe failed (inicializando)</pre>
 <section class="slide" data-title="Demonstração 5: atualização e rollback">
   <p class="eyebrow"><span class="act">Ato 4</span> Demonstração 5 de 5 <span class="tag tag-real">Execução real</span></p>
   <h2>Rolling update, versão com defeito e rollback</h2>
-  <div class="cols c2">
+  <div class="cols c-wide-l">
     <div class="stack">
       <div class="term-head"><span>Terminal</span><button class="copy" type="button" data-copy="cmd-d5">copiar</button></div>
-<pre class="term" id="cmd-d5" style="font-size:12.5px"><span class="c"># v1 → v2 (verde), Pod a Pod</span>
+<pre class="term" id="cmd-d5" style="font-size:12px;line-height:1.45;padding:10px 14px"><span class="c"># v1 → v2 (verde), Pod a Pod</span>
 <span class="p">$ </span>kubectl set image deployment/techflow-portal portal=techflow-portal:2.0.0 -n techflow
 <span class="p">$ </span>kubectl annotate deployment/techflow-portal -n techflow kubernetes.io/change-cause="v2.0.0 - nova interface verde" --overwrite
 <span class="p">$ </span>kubectl rollout status deployment/techflow-portal -n techflow
 <span class="c"># v2 → v3 com defeito: readiness falha</span>
 <span class="p">$ </span>kubectl set image deployment/techflow-portal portal=techflow-portal:3.0.0-bug -n techflow
+<span class="p">$ </span>kubectl annotate deployment/techflow-portal -n techflow kubernetes.io/change-cause="v3.0.0-bug - versao com defeito" --overwrite
 <span class="p">$ </span>kubectl get pods -n techflow
-<span class="c"># Voltar</span>
+<span class="p">$ </span>kubectl rollout status deployment/techflow-portal -n techflow
+<span class="c"># ↑ falha após 60 s (progress deadline). Voltar:</span>
 <span class="p">$ </span>kubectl rollout history deployment/techflow-portal -n techflow
 <span class="p">$ </span>kubectl rollout undo deployment/techflow-portal -n techflow</pre>
       <details class="output">
         <summary>Saída real registrada</summary>
-<pre class="term"><span class="c"># 200 requisições durante o update v1 → v2</span>
+<pre class="term" style="max-height:170px"><span class="c"># 200 requisições durante o update v1 → v2</span>
      56 "version":"1.0.0"
     144 "version":"2.0.0"      <span class="k">← 0 falhas</span>
 <span class="c"># v3: rollout travado; os Pods v2 continuam atendendo</span>
@@ -762,6 +766,8 @@ error: deployment "techflow-portal" exceeded its progress deadline
 ...-567fcf66f5-wsct2   1/1   Running   <span class="c">(v2)</span>
 ...-567fcf66f5-zlwfk   1/1   Running   <span class="c">(v2)</span>
 ...-b57c46c99-vcx8f    <span class="e">0/1</span>   Running   <span class="c">(v3, sem tráfego)</span>
+<span class="c"># registro sem a Demo 3. Ao vivo, o rollout restart cria a revisão 2,</span>
+<span class="c"># a v2 vira a 3, a v3 a 4, e o undo traz a v2 de volta como revisão 5</span>
 REVISION  CHANGE-CAUSE
 1         v1.0.0 - implantacao inicial
 2         v2.0.0 - nova interface verde
