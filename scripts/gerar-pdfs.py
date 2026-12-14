@@ -25,6 +25,7 @@ FILES = [
     "04-GUIA-DEMONSTRACAO.md",
     "05-YAML-EXPLICADO.md",
     "06-PERGUNTAS.md",
+    "07-DEMO-PASSO-A-PASSO.md",
 ]
 
 CSS = """

@@ -77,6 +77,8 @@ As falas são uma sugestão em linguagem natural. Não leia; use como apoio.
 
 ### 16. Arquitetura proposta
 > "Juntando tudo, esta é a arquitetura proposta para a TechFlow: o usuário entra pelo Ingress, passa pelo Service e chega aos Pods do Deployment, com HPA, ConfigMap e Secret. Do lado direito, cada problema tem um recurso responsável. Em produção seria um cluster gerenciado na nuvem com vários nós; no laboratório, a mesma arquitetura roda num Minikube."
+>
+> *(Na demo no Mac: "no laboratório, a mesma arquitetura roda num cluster local de um nó; hoje, o Kubernetes do Docker Desktop.")*
 
 ### 17. Tecnologias
 > "As ferramentas são todas reais: Docker para construir a imagem, Minikube como cluster local, kubectl para administrar e Node.js para a aplicação. Escolhemos Node sem nenhuma dependência externa justamente para manter a imagem pequena e o foco no Kubernetes. Testamos tudo em 18 de novembro, no Kubernetes 1.37."
@@ -88,7 +90,7 @@ As falas são uma sugestão em linguagem natural. Não leia; use como apoio.
 
 ## Ato 4: a prova (≈ 15 min)
 
-> **Transição:** "Agora vamos sair dos slides e ir para o terminal." *(Siga o `04-GUIA-DEMONSTRACAO.md`. Volte ao slide correspondente para fechar cada demo.)*
+> **Transição:** "Agora vamos sair dos slides e ir para o terminal." *(No Mac com Docker Desktop, siga o `07-DEMO-PASSO-A-PASSO.md`; com Minikube, o `04-GUIA-DEMONSTRACAO.md`. Volte ao slide correspondente para fechar cada demo.)*
 
 ### 19. Demo 1: implantação
 > "Primeiro, o `kubectl apply` com os cinco arquivos. Reparem: não digo como fazer, digo o que quero. Aqui está a hierarquia: Deployment, ReplicaSet e Pod, e o nome do Pod carrega o hash do ReplicaSet. Abrindo o portal: versão 1, azul, um Pod. Isso resolve P1 e P5: o ambiente inteiro está descrito em arquivos."

@@ -92,6 +92,7 @@ O roteiro passo a passo da demonstração ao vivo está em **[docs/04-GUIA-DEMON
 | [docs/04-GUIA-DEMONSTRACAO.md](docs/04-GUIA-DEMONSTRACAO.md) | Sequência da demo ao vivo, com comandos e resultados esperados |
 | [docs/05-YAML-EXPLICADO.md](docs/05-YAML-EXPLICADO.md) | Cada manifest, campo a campo |
 | [docs/06-PERGUNTAS.md](docs/06-PERGUNTAS.md) | 28 perguntas prováveis, com respostas técnicas |
+| [docs/07-DEMO-PASSO-A-PASSO.md](docs/07-DEMO-PASSO-A-PASSO.md) | Comandos da demo, um por vez, no Mac com o Kubernetes do Docker Desktop |
 | [docs/ENTREGA.md](docs/ENTREGA.md) | Ficha de entrega: links, lista de materiais e evidências |
 | [docs/pdf/](docs/pdf/) | PDFs: ficha de entrega, slides (28 páginas) e documentos 02 a 06 (gerados por `scripts/gerar-pdfs.py`) |
 
